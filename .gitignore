@@ -1,0 +1,11 @@
+__pycache__/
+*.pyc
+yt-dlp.exe
+ffmpeg.exe
+cookies*.txt
+.env
+dist/
+.deps/
+.streamlink-deps/
+.venv/
+*.log
