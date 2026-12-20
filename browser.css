@@ -1,0 +1,5 @@
+select { color: var(--text); border: 1px solid var(--border); background: var(--bg); border-radius: 9px; font: inherit; padding: 8px 11px; }
+.format-label { margin-top: 15px; }
+.external-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.external-actions a, .sidebar a { text-decoration: none; }
+.side-card p { color: var(--muted); font-size: 14px; }

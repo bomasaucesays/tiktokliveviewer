@@ -5,151 +5,27 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="color-scheme" content="dark">
   <meta name="referrer" content="no-referrer">
-  <meta name="theme-color" content="#11151d">
-  <title>Livekamer</title>
+  <title>Livekamer — Browserplayer</title>
   <link rel="stylesheet" href="styles.css">
+  <link rel="stylesheet" href="browser.css">
   <script defer src="https://cdn.jsdelivr.net/npm/hls.js@1.5.18/dist/hls.min.js" crossorigin="anonymous"></script>
-  <script defer src="app.js"></script>
-  <script defer src="account.js"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/dashjs@4.7.4/dist/dash.all.min.js" crossorigin="anonymous"></script>
+  <script defer src="browser.js"></script>
 </head>
 <body>
-  <a class="skip" href="#live-input">Ga naar LIVE-link</a>
-  <header class="topbar">
-    <a class="brand" href="./" aria-label="Livekamer startpagina">
-      <span class="brand-mark" aria-hidden="true"><span></span></span>
-      <span>Livekamer<small>Openbare livestreams</small></span>
-    </a>
-    <div class="connection" id="connection" data-state="checking" role="status">
-      <span class="status-dot"></span>
-      <span id="connection-text">Lokale helper controleren…</span>
-      <button type="button" class="icon-button" id="check-connection" title="Verbindingsstatus vernieuwen" aria-label="Verbindingsstatus vernieuwen">↻</button>
-    </div>
-  </header>
+  <header class="topbar"><a class="brand" href="./"><span class="brand-mark" aria-hidden="true"><span></span></span><span>Livekamer<small>Browserplayer</small></span></a><span class="connection" data-state="connected"><span class="status-dot"></span> Geen installatie nodig</span></header>
   <main>
-    <section class="intro">
-      <h1>Een LIVE bekijken<span>.</span></h1>
-      <p>Plak een TikTok LIVE-link of vul de gebruikersnaam in.</p>
-    </section>
-    <div class="layout">
-      <section class="watch" aria-label="Livestream bekijken">
-        <form id="live-form" class="link-form">
-          <div class="mode-switch" aria-label="Kijkmethode">
-            <button type="button" class="mode-option" id="public-mode" aria-pressed="true">Openbare videobron</button>
-            <button type="button" class="mode-option" id="auth-mode" aria-pressed="false">Met TikTok-account / 18+</button>
-            <button type="button" class="mode-option" id="account-mode" aria-pressed="false">Voorvertoning delen</button>
-          </div>
-          <section class="auth-panel" id="auth-panel" aria-labelledby="auth-title" hidden>
-            <div class="auth-heading">
-              <h2 id="auth-title">Je TikTok-account</h2>
-              <div id="auth-state" class="auth-state" data-state="idle"><span class="status-dot" aria-hidden="true"></span><span id="auth-state-label">Niet verbonden</span></div>
-            </div>
-            <p>Verbind je eigen account in een apart lokaal browservenster op de officiële TikTok-website. TikTok bepaalt of je toegang hebt tot LIVE's met een inlog- of leeftijdsvereiste.</p>
-            <label for="auth-email">TikTok-e-mailadres (optioneel)</label>
-            <div class="input-wrap auth-email-wrap"><input type="text" inputmode="email" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="254" id="auth-email" placeholder="jouw@email.be"></div>
-            <p>Dit adres wordt uitsluitend in het lokale TikTok-inlogvenster ingevuld. Livekamer bewaart het adres niet.</p>
-            <div class="auth-actions">
-              <button type="button" class="primary" id="auth-login">TikTok-account verbinden</button>
-              <button type="button" class="secondary" id="auth-logout" hidden>Verbinding verbreken</button>
-            </div>
-            <p id="auth-status" class="stream-status" role="status" aria-live="polite">Verbind je account voordat je een LIVE opent.</p>
-          </section>
-          <label for="live-input">TikTok LIVE</label>
-          <div class="form-row">
-            <div class="input-wrap">
-              <span class="link-icon" aria-hidden="true">↗</span>
-              <input id="live-input" type="text" name="url" autocomplete="off" spellcheck="false" autocapitalize="off" placeholder="https://www.tiktok.com/@naam/live" required>
-              <button type="button" id="clear-input" class="icon-button clear-input" aria-label="Invoer wissen" title="Wissen" hidden>×</button>
-            </div>
-            <button type="submit" class="primary" id="start-button"><span class="play-icon" aria-hidden="true"></span>LIVE bekijken</button>
-            <button type="button" class="primary" id="account-open" hidden>Open TikTok-profiel <span aria-hidden="true">↗</span></button>
-          </div>
-          <div class="fallback" id="external-fallback" hidden>
-            <p>Je kunt deze LIVE ook openen via Hondje Woef. Dit is een externe website met een eigen speler.</p>
-            <a class="secondary" id="external-fallback-link" target="_blank" rel="noopener noreferrer">Open bij Hondje Woef ↗</a>
-          </div>
-        </form>
-        <section class="account-panel player-panel" id="account-panel" aria-labelledby="account-title" hidden>
-          <div class="account-intro">
-            <div class="account-intro-text">
-              <h2 id="account-title">Kijken via je ingelogde tab</h2>
-              <p>Open het TikTok-profiel, laat de LIVE-voorvertoning afspelen en deel die TikTok-tab met Livekamer. Open de LIVE zelf niet.</p>
-            </div>
-            <button class="primary" type="button" id="account-share">Deel TikTok-tab</button>
-          </div>
-          <div class="account-display" id="account-display" hidden>
-            <div class="account-canvas-wrap" id="account-canvas-wrap">
-              <video id="account-source" muted playsinline aria-hidden="true"></video>
-              <canvas id="account-canvas" aria-label="Livevoorvertoning van de gedeelde TikTok-tab"></canvas>
-              <div class="account-capture-badge"><span></span> Gedeelde tab</div>
-            </div>
-            <div class="account-controls">
-              <span id="account-crop-help">Sleep een kader rond de LIVE-video.</span>
-              <button class="secondary" type="button" id="account-reset" disabled>Kader wissen</button>
-              <button class="secondary" type="button" id="account-sound" disabled>Geluid aan</button>
-              <button class="secondary" type="button" id="account-fullscreen">Volledig scherm</button>
-            </div>
-          </div>
-          <div class="player-footer">
-            <p id="account-status" class="stream-status" role="status" aria-live="polite">Kies eerst het profiel met je TikTok-account.</p>
-            <button class="secondary stop-button" type="button" id="account-stop" disabled>■ Stop</button>
-          </div>
-        </section>
-        <div class="notice" id="account-notice" hidden>
-          <span class="notice-icon" aria-hidden="true">i</span>
-          <p>Je inloggegevens blijven bij TikTok. Het beeld blijft lokaal in je browser. De LIVE-voorvertoning is vaak gedempt en kan kleiner of beperkter zijn. TikTok kan je bezoek registreren. Volledige anonimiteit is niet gegarandeerd.</p>
-        </div>
-        <div class="player-panel" id="public-player">
-          <div class="player-screen" id="player-screen">
-            <video id="video" controls playsinline preload="none" hidden></video>
-            <div class="placeholder" id="placeholder">
-              <div class="signal" aria-hidden="true"><i></i><i></i><i></i><span><b></b></span></div>
-              <h2 id="placeholder-title">Klaar om te kijken</h2>
-              <p id="placeholder-text">Je livestream verschijnt hier zodra de verbinding tot stand komt.</p>
-            </div>
-            <div class="live-pill" id="live-pill" hidden><span></span> LIVE</div>
-          </div>
-          <div class="player-footer">
-            <div class="stream-info">
-              <p class="stream-title" id="stream-title">Geen actieve livestream</p>
-              <p id="stream-status" class="stream-status" role="status" aria-live="polite">Voer een link in om te starten.</p>
-            </div>
-            <button class="secondary stop-button" type="button" id="stop-button" disabled><span aria-hidden="true">■</span> Stop</button>
-          </div>
-        </div>
-        <div class="notice" id="public-notice">
-          <span class="notice-icon" aria-hidden="true">i</span>
-          <p>De lokale helper haalt openbare videostreams op zonder aan de LIVE-chat deel te nemen. TikTok kan verbindingen registreren, dus volledige anonimiteit is niet gegarandeerd. Er wordt geen TikTok-account aan deze pagina gekoppeld.</p>
-        </div>
-        <div class="notice" id="auth-notice" hidden>
-          <span class="notice-icon" aria-hidden="true">i</span>
-          <p>Je inloggegevens blijven in de aparte lokale browsersessie. Er is geen garantie dat TikTok je toegang verleent of dat je onzichtbaar blijft in de kijkerslijst.</p>
-        </div>
-      </section>
-      <aside class="sidebar">
-        <section class="side-card">
-          <div class="side-heading">
-            <h2>Recent geopend</h2>
-            <button class="text-button" type="button" id="clear-history" hidden>Wissen</button>
-          </div>
-          <p class="muted" id="history-empty">Je laatst geopende LIVE-links komen hier te staan, alleen in deze browser.</p>
-          <ul id="history-list" class="history-list" aria-label="Recent bekeken links"></ul>
-        </section>
-        <section class="side-card help-card">
-          <h2>De lokale helper</h2>
-          <p>De GitHub-pagina is de speler. Een helper op je eigen computer haalt de videostream op.</p>
-          <ol>
-            <li>Start de helper uit het project.</li>
-            <li>Laat de helper actief terwijl je kijkt.</li>
-            <li>Vernieuw de verbinding hierboven.</li>
-          </ol>
-          <details>
-            <summary>Verbinding werkt niet?</summary>
-            <p>Open de speler op <a href="http://127.0.0.1:8765/">127.0.0.1:8765</a> terwijl de helper draait. Als je browser om toegang tot het lokale netwerk vraagt, sta die dan alleen toe voor je eigen speler.</p>
-          </details>
-        </section>
-      </aside>
-    </div>
-  </main>
-  <footer><span>Livekamer</span><span>Openbare streams · Geen inloggegevens opgeslagen</span></footer>
+    <div class="intro"><h1>Een LIVE <span>bekijken.</span></h1><p>Speel een toegankelijke MP4-, HLS- of DASH-videobron rechtstreeks af.</p></div>
+    <div class="layout"><section class="watch">
+      <form class="link-form" id="stream-form">
+        <label for="stream-url">LIVE-link of directe videolink</label>
+        <div class="form-row"><div class="input-wrap"><span class="link-icon" aria-hidden="true">↗</span><input id="stream-url" placeholder="TikTok LIVE, .m3u8, .mpd of .mp4" autocomplete="off" required></div><button class="primary" type="submit"><span class="play-icon" aria-hidden="true"></span> Afspelen</button></div>
+        <label class="format-label" for="stream-format">Videoformaat</label>
+        <select id="stream-format"><option value="auto">Automatisch</option><option value="hls">HLS / M3U8</option><option value="dash">DASH / MPD</option><option value="file">MP4 / WebM</option></select>
+        <div class="fallback" id="tiktok-options" hidden><p>Voor TikTok LIVE is een directe afspeelbare bron nodig. Je kunt deze LIVE ook op TikTok zelf of bij Hondje Woef openen.</p><div class="external-actions"><a class="secondary" id="tiktok-open" target="_blank" rel="noopener noreferrer">Open TikTok</a><a class="secondary" id="hondje-open" target="_blank" rel="noopener noreferrer" hidden>Open bij Hondje Woef</a></div></div>
+      </form>
+      <section class="player-panel"><div class="player-screen" id="browser-screen"><video controls playsinline id="browser-video" hidden></video><div class="placeholder" id="browser-placeholder"><div class="signal" aria-hidden="true"><i></i><i></i><i></i><span><b></b></span></div><h2 id="browser-heading">Klaar om te kijken</h2><p id="browser-description">Plak een toegankelijke videolink om te starten.</p></div></div><div class="player-footer"><div class="stream-info"><p class="stream-title" id="browser-title">Geen actieve videobron</p><p class="stream-status" id="browser-status" role="status" aria-live="polite">Wacht op een link.</p></div><button class="secondary stop-button" id="browser-stop" disabled>■ Stop</button></div></section>
+    </section><aside class="sidebar"><section class="side-card"><h2>Je TikTok-account</h2><p>Meld je rechtstreeks bij TikTok aan. Je accountgegevens worden niet in deze website of GitHub opgeslagen.</p><a class="secondary" target="_blank" rel="noopener noreferrer" href="https://www.tiktok.com/login">Aanmelden bij TikTok</a></section><section class="side-card help-card"><h2>Direct afspelen</h2><p>Een videolink moet toegankelijk zijn voor je browser. Een gewone TikTok-profiel- of LIVE-link is geen videobestand. Sommige bronnen vereisen aanmelding, leeftijdsverificatie of blokkeren externe websites; deze speler omzeilt die controles niet.</p><p>De browser kan het afspelen registreren. Volledige anonimiteit is niet gegarandeerd.</p></section></aside></div>
+  </main><footer><span>Livekamer</span><span>Geen installatie · Geen accountgegevens in GitHub</span></footer>
 </body>
 </html>

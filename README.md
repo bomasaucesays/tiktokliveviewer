@@ -1,3 +1,9 @@
+# Livekamer – browserplayer
+
+De GitHub Pages-pagina (`index.html`) speelt toegankelijke HTTPS-videolinks af in je browser: MP4/WebM, HLS (`.m3u8`) of MPEG-DASH (`.mpd`). Geen lokale installatie vereist. Een TikTok LIVE-link is geen directe videobron: de pagina biedt dan links naar TikTok zelf en Hondje Woef, zonder daar accountgegevens naartoe te sturen. Niet alle videobronnen staan externe browserweergave toe; aanmelding en leeftijdscontrole blijven van toepassing. Er worden geen TikTok-wachtwoorden, sessiecookies of tokens in de repository gezet. Een normale TikTok-login kan niet vanuit JavaScript op een ander domein worden overgenomen.
+
+De eerdere lokale speler is optioneel behouden in `local.html`, met een lokale Python-helper zoals hieronder beschreven.
+
 # Live Viewer
 
 Een Nederlandstalige webspeler voor openbare TikTok LIVE-uitzendingen. Voer een LIVE-link of @gebruikersnaam in en bekijk de beschikbare videobron op je eigen computer.
