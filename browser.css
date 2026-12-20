@@ -3,3 +3,10 @@ select { color: var(--text); border: 1px solid var(--border); background: var(--
 .external-actions { display: flex; flex-wrap: wrap; gap: 8px; }
 .external-actions a, .sidebar a { text-decoration: none; }
 .side-card p { color: var(--muted); font-size: 14px; }
+ .belgium-lives { border: 1px solid var(--border); background: var(--panel); border-radius: 14px; padding: 18px; margin-bottom: 20px; }
+.belgium-header { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
+.belgium-header h2 { margin: 0 0 4px; font-size: 19px; letter-spacing: -.3px; }
+.belgium-update, .belgium-status { font-size: 13px; line-height: 1.5; color: var(--muted); margin: 0; }
+.belgium-action { flex-shrink: 0; text-decoration: none; }
+.belgium-status { margin-top: 12px; }
+@media (max-width: 560px) { .belgium-lives { padding: 14px; } .belgium-header { align-items: flex-start; flex-direction: column; } .belgium-action { width: 100%; } }

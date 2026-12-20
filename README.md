@@ -1,5 +1,9 @@
 # Livekamer – browserplayer
 
+## Populaire LIVE-uitzendingen in België
+
+De startpagina linkt naar de openbare Belgische Popular LIVE-ranglijst van de onafhankelijke aanbieder TokTokData. De ranglijst wordt volgens de bron elke 15 minuten bijgewerkt en gebruikt populariteitspunten, geen kijkersaantallen. De bron bepaalt de regionale ranglijst en welke LIVE-namen openbaar zijn. De aanbieder blokkeert insluiten op andere websites; daarom tonen we de openbare bronlink en geen verzonnen, afgeschermde of verouderde LIVE-kaarten. Geen API-sleutel, account of abonnement vereist voor deze publieke bron.
+
 De GitHub Pages-pagina (`index.html`) speelt toegankelijke HTTPS-videolinks af in je browser: MP4/WebM, HLS (`.m3u8`) of MPEG-DASH (`.mpd`). Geen lokale installatie vereist. Bij een volledige TikTok LIVE-link probeert de pagina rechtstreeks bij TikTok een afspeelbare HLS- of DASH-bron op te vragen. De browser verstuurt alleen bestaande TikTok-cookies die volgens het normale cookie- en CORS-beleid zijn toegestaan. Een weigering, browserblokkade of niet-ondersteunde bron wordt als fout weergegeven. De pagina gebruikt geen proxy, geen omzeiling, en slaat geen sessiegegevens op. De niet-gedocumenteerde LIVE-informatieaanvraag is niet gegarandeerd beschikbaar; bij een fout blijven de links naar TikTok en Hondje Woef beschikbaar. Niet alle videobronnen staan externe browserweergave toe; aanmelding en leeftijdscontrole blijven van toepassing. Er worden geen TikTok-wachtwoorden, sessiecookies of tokens in de repository gezet. Een normale TikTok-login kan niet vanuit JavaScript op een ander domein worden overgenomen.
 
 De eerdere lokale speler is optioneel behouden in `local.html`, met een lokale Python-helper zoals hieronder beschreven.
