@@ -1,16 +1,31 @@
-# Livekamer – browserplayer
+# Livekamer
 
-## Populaire LIVE-uitzendingen in België
+[Open Livekamer in je browser](https://verdanskio.github.io/tiktokliveviewer/). De GitHub Pages-versie werkt zonder installatie en zonder TikTok-login.
 
-De startpagina linkt naar de openbare Belgische Popular LIVE-ranglijst van de onafhankelijke aanbieder TokTokData. De ranglijst wordt volgens de bron elke 15 minuten bijgewerkt en gebruikt populariteitspunten, geen kijkersaantallen. De bron bepaalt de regionale ranglijst en welke LIVE-namen openbaar zijn. De aanbieder blokkeert insluiten op andere websites; daarom tonen we de openbare bronlink en geen verzonnen, afgeschermde of verouderde LIVE-kaarten. Geen API-sleutel, account of abonnement vereist voor deze publieke bron.
+## Een openbare LIVE bekijken
 
-De GitHub Pages-pagina (`index.html`) speelt toegankelijke HTTPS-videolinks af in je browser: MP4/WebM, HLS (`.m3u8`) of MPEG-DASH (`.mpd`). Geen lokale installatie vereist. Bij een volledige TikTok LIVE-link probeert de pagina rechtstreeks bij TikTok een afspeelbare HLS- of DASH-bron op te vragen. De browser verstuurt alleen bestaande TikTok-cookies die volgens het normale cookie- en CORS-beleid zijn toegestaan. Een weigering, browserblokkade of niet-ondersteunde bron wordt als fout weergegeven. De pagina gebruikt geen proxy, geen omzeiling, en slaat geen sessiegegevens op. De niet-gedocumenteerde LIVE-informatieaanvraag is niet gegarandeerd beschikbaar; bij een fout blijven de links naar TikTok en Hondje Woef beschikbaar. Niet alle videobronnen staan externe browserweergave toe; aanmelding en leeftijdscontrole blijven van toepassing. Er worden geen TikTok-wachtwoorden, sessiecookies of tokens in de repository gezet. Een normale TikTok-login kan niet vanuit JavaScript op een ander domein worden overgenomen.
+1. Vul een gebruikersnaam, `@naam`, volledige profiellink of LIVE-link in. Bij een verkorte deellink heb je de naam nodig.
+2. Klik op **LIVE bekijken**. Als de browser een afspeelbare openbare bron krijgt, start de video met het geluid uit.
+3. Kies onder de speler een kwaliteit als de bron er meer dan één aanbiedt. De weergegeven resolutie komt van het afgespeelde beeld.
+4. Met **Stop** annuleer je de zoekopdracht of beëindig je het afspelen.
 
-De eerdere lokale speler is optioneel behouden in `local.html`, met een lokale Python-helper zoals hieronder beschreven.
+Je ziet de beschikbare profielnaam, titel, LIVE-status, het aantal kijkers en de starttijd in Belgische tijd. Ontbrekende gegevens blijven onbekend. Je kunt ook een directe HTTPS-videolink plakken voor HLS, MPEG-DASH, MP4 of WebM.
 
-# Live Viewer
+## Beschikbaarheid en privacy
 
-Een Nederlandstalige webspeler voor openbare TikTok LIVE-uitzendingen. Voer een LIVE-link of @gebruikersnaam in en bekijk de beschikbare videobron op je eigen computer.
+De [openbare lijst van Tik.Tools](https://tik.tools/docs) bevat maximaal tien internationale kanalen. Livekamer haalt die selectie ten hoogste eens per vijf minuten per geopende pagina op en toont alleen resultaten met een herkenbare videobron. De selectie ontvangt geen zoekopdrachten. De [Belgische ranglijst van TokTokData](https://toktokdata.live/rankings/be/popular-live) opent apart.
+
+Bij een exacte naamovereenkomst gebruikt de speler de openbare selectie. Andere namen vraagt je browser rechtstreeks bij TikTok op, zonder accountcookies. Dit is een ongedocumenteerde aanvraag. TikTok kan de aanvraag of externe weergave blokkeren. Een onbekende status zegt niets over de vraag of de maker live is. Inloggen, leeftijdscontroles en afgeschermde streams worden in deze versie niet ondersteund.
+
+De website is openbaar. De speler slaat geen zoekgeschiedenis of accountgegevens op. TikTok, de videobron en externe diensten kunnen verbindingen registreren. Volledige anonimiteit is niet gegarandeerd. Links naar andere websites kunnen een bestaande aanmelding op die sites gebruiken.
+
+## GitHub Pages
+
+Publiceer `index.html`, `styles.css`, `browser.css`, `browser.js`, `public-live.js`, `playback.js` en `.nojekyll` vanuit de hoofdmap. Voor de browsertests met gesimuleerde bronnen gebruik je `node --test test_browser.js test_playback.js` met Node.js 20 of hoger.
+
+# Optionele lokale versie
+
+De onderstaande instructies horen bij `local.html` met een eigen Python-helper. Ze zijn alleen van toepassing op de afzonderlijke lokale speler.
 
 ## Direct gebruiken op Windows
 
@@ -43,23 +58,6 @@ Je account blijft in het normale TikTok-tabblad. Livekamer leest geen wachtwoord
 Deze modus vereist een browser met ondersteuning voor het delen van een browsertabblad. Gebruik zo nodig Chrome of Brave en meld je daar bij TikTok aan.
 
 De download-ZIP bevat een projectlokale versie van yt-dlp die voorrang krijgt op de systeemversie. Je kunt die versie bijwerken via `py -3 -m pip install --upgrade --target .deps yt-dlp`. Dit verandert je bestaande programma's niet. Optioneel ondersteunt de helper Streamlink als aanvullende bronzoeker, via `py -3 -m pip install --target .streamlink-deps streamlink`. FFmpeg moet H.264 (libx264) en AAC ondersteunen.
-
-## Optioneel op GitHub Pages publiceren
-
-De frontend bestaat uit `index.html`, `styles.css`, `app.js`, `account.js` en `.nojekyll`. GitHub Pages kan alleen statische bestanden hosten. De Python-helper voor de openbare videobron blijft op de eigen computer draaien. Het opnemen van TikTok-inloggegevens in GitHub is niet nodig en zou een beveiligingsrisico zijn.
-
-1. Maak een GitHub-repository bijvoorbeeld `live-viewer`.
-2. Upload de vijf frontend-bestanden naar de hoofdmap van de repository. Je hoeft de Python-helper of Windows-starter niet te uploaden.
-3. Ga naar **Settings → Pages**, kies **Deploy from a branch**, `main` en `/ (root)`, en sla op.
-4. Start de lokale helper vanuit jouw uitgepakte map in PowerShell met het werkelijke GitHub Pages-domein, bijvoorbeeld:
-
-   ```powershell
-   py -3 server.py --site-origin https://jouwnaam.github.io
-   ```
-
-5. Open jouw GitHub Pages-link, bijvoorbeeld `https://jouwnaam.github.io/live-viewer/`. Als je browser vraagt om toestemming voor toegang tot de lokale netwerkspeler, geef die alleen voor je eigen site.
-
-Gebruik bij voorkeur de lokale pagina als je de website echt voor jezelf wilt houden. Een gewone GitHub Pages-website is publiek toegankelijk, ook wanneer de bronrepository privé is. Andere bezoekers krijgen via de website geen toegang tot jouw lokale videospeler. De helper luistert uitsluitend op `127.0.0.1` en accepteert webverzoeken van de lokale pagina en expliciet toegestane site-origins.
 
 ## Privacy en beperkingen
 

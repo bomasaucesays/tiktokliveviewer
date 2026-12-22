@@ -1,41 +1,105 @@
 <!doctype html>
-<html lang="nl">
+<html lang="nl-BE">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="color-scheme" content="dark">
   <meta name="referrer" content="no-referrer">
-  <title>Livekamer — Browserplayer</title>
+  <title>Livekamer — TikTok LIVE kijken</title>
   <link rel="stylesheet" href="styles.css">
-  <link rel="stylesheet" href="browser.css">
+  <link rel="stylesheet" href="browser.css?v=6">
   <script defer src="https://cdn.jsdelivr.net/npm/hls.js@1.5.18/dist/hls.min.js" crossorigin="anonymous"></script>
   <script defer src="https://cdn.jsdelivr.net/npm/dashjs@4.7.4/dist/dash.all.min.js" crossorigin="anonymous"></script>
-  <script defer src="browser.js?v=3"></script>
+  <script defer src="public-live.js?v=6"></script>
+  <script defer src="playback.js?v=6"></script>
+  <script defer src="browser.js?v=6"></script>
 </head>
 <body>
-  <header class="topbar"><a class="brand" href="./"><span class="brand-mark" aria-hidden="true"><span></span></span><span>Livekamer<small>Browserplayer</small></span></a><span class="connection" data-state="connected"><span class="status-dot"></span> Geen installatie nodig</span></header>
+  <header class="topbar">
+    <a class="brand" href="./"><span class="brand-mark" aria-hidden="true"><span></span></span>Livekamer</a>
+    <nav aria-label="Meer informatie">
+      <a class="ranking" href="https://toktokdata.live/rankings/be/popular-live" target="_blank" rel="noopener noreferrer"><i aria-hidden="true"></i>Belgische ranglijst <span aria-hidden="true">↗</span></a>
+      <button id="info" type="button" aria-label="Hulp"><b aria-hidden="true">?</b><span>Hulp</span></button>
+    </nav>
+  </header>
   <main>
-    <div class="intro"><h1>Een LIVE <span>bekijken.</span></h1><p>Plak een TikTok LIVE-link of een directe MP4-, HLS- of DASH-videobron.</p></div>
-    <section class="belgium-lives" aria-labelledby="belgium-heading">
-      <div class="belgium-header">
-        <div>
-          <h2 id="belgium-heading">Populaire LIVE-uitzendingen in België</h2>
-          <p class="belgium-update">Openbare Belgische ranglijst van TokTokData · zonder account of abonnement.</p>
+    <div class="intro"><h1>TikTok <span>LIVE</span> kijken</h1><p>Zoek een openbare uitzending met een gebruikersnaam of een TikTok-link.</p></div>
+    <form id="stream-form" autocomplete="off">
+      <div class="form-row">
+        <div class="input-wrap">
+          <span class="link-icon" aria-hidden="true">@</span>
+          <input id="stream-url" placeholder="Gebruikersnaam of profiellink" aria-label="Gebruikersnaam of TikTok-link" required maxlength="8192" autocapitalize="off" spellcheck="false">
+          <button type="button" id="clear" class="icon-button" aria-label="Invoer wissen" title="Wissen" hidden>×</button>
+          <button type="button" id="paste" aria-label="Link plakken"><i class="clipboard" aria-hidden="true"></i><span>Plakken</span></button>
         </div>
-        <a class="primary belgium-action" href="https://toktokdata.live/rankings/be/popular-live" target="_blank" rel="noopener noreferrer">Bekijk actuele ranglijst</a>
+        <button id="watch" type="submit" class="primary"><span class="play-icon" aria-hidden="true"></span>LIVE bekijken</button>
       </div>
-      <p class="belgium-status">De bron werkt haar ranglijst om de 15 minuten bij. De aanbieder staat niet toe dat de lijst rechtstreeks op deze pagina wordt ingesloten; de LIVE-status en populariteitspunten vind je via de knop.</p>
-    </section>
-    <div class="layout"><section class="watch">
-      <form class="link-form" id="stream-form">
-        <label for="stream-url">LIVE-link of directe videolink</label>
-        <div class="form-row"><div class="input-wrap"><span class="link-icon" aria-hidden="true">↗</span><input id="stream-url" placeholder="TikTok LIVE, .m3u8, .mpd of .mp4" autocomplete="off" required></div><button class="primary" type="submit"><span class="play-icon" aria-hidden="true"></span> Afspelen</button></div>
-        <label class="format-label" for="stream-format">Videoformaat</label>
+      <div id="format-row" hidden>
+        <label for="stream-format">Videoformaat</label>
         <select id="stream-format"><option value="auto">Automatisch</option><option value="hls">HLS / M3U8</option><option value="dash">DASH / MPD</option><option value="file">MP4 / WebM</option></select>
-        <div class="fallback" id="tiktok-options" hidden><p>De automatische aanvraag is niet geslaagd. TikTok bepaalt of je browser de videobron mag ophalen.</p><div class="external-actions"><a class="secondary" id="tiktok-open" target="_blank" rel="noopener noreferrer">Open TikTok</a><a class="secondary" id="hondje-open" target="_blank" rel="noopener noreferrer" hidden>Open bij Hondje Woef</a></div></div>
-      </form>
-      <section class="player-panel"><div class="player-screen" id="browser-screen"><video controls playsinline id="browser-video" hidden></video><div class="placeholder" id="browser-placeholder"><div class="signal" aria-hidden="true"><i></i><i></i><i></i><span><b></b></span></div><h2 id="browser-heading">Klaar om te kijken</h2><p id="browser-description">Plak een toegankelijke videolink om te starten.</p></div></div><div class="player-footer"><div class="stream-info"><p class="stream-title" id="browser-title">Geen actieve videobron</p><p class="stream-status" id="browser-status" role="status" aria-live="polite">Wacht op een link.</p></div><button class="secondary stop-button" id="browser-stop" disabled>■ Stop</button></div></section>
-    </section><aside class="sidebar"><section class="side-card"><h2>Je TikTok-account</h2><p>Als je al bij TikTok bent aangemeld, vraagt de speler de videobron rechtstreeks op met je bestaande browsersessie, voor zover TikTok en je browser dit toestaan. Je accountgegevens worden niet in GitHub opgeslagen.</p><a class="secondary" target="_blank" rel="noopener noreferrer" href="https://www.tiktok.com/login">Aanmelden bij TikTok</a></section><section class="side-card help-card"><h2>Direct afspelen</h2><p>Een videolink moet toegankelijk zijn voor je browser. Een gewone TikTok-profiel- of LIVE-link is geen videobestand. Sommige bronnen vereisen aanmelding, leeftijdsverificatie of blokkeren externe websites; deze speler omzeilt die controles niet.</p><p>TikTok kan je aanvragen en afspelen registreren. Onzichtbaarheid in de kijkerslijst is niet gegarandeerd.</p></section></aside></div>
-  </main><footer><span>Livekamer</span><span>Geen installatie · Geen accountgegevens in GitHub</span></footer>
+      </div>
+      <p id="input-message" role="alert" hidden></p>
+    </form>
+    <div class="layout">
+      <section class="player-panel" aria-label="Videospeler">
+        <div class="player-screen" id="screen">
+          <canvas id="wave" aria-hidden="true"></canvas>
+          <video id="video" playsinline controls muted crossorigin="anonymous" hidden></video>
+          <div class="placeholder" id="placeholder">
+            <div class="signal" aria-hidden="true"><i></i><i></i><span><b></b></span></div>
+            <h2 id="heading">Klaar om te kijken</h2>
+            <p id="message" aria-live="polite">Vul hierboven een naam in om te beginnen.</p>
+            <button type="button" class="secondary" id="again" hidden>Opnieuw proberen</button>
+          </div>
+        </div>
+        <div class="player-footer">
+          <div role="status" id="state">Geen actieve stream</div>
+          <div class="control-group">
+            <label class="quality"><i aria-hidden="true"></i><select id="quality" aria-label="Streamkwaliteit" disabled><option>Automatisch</option></select></label>
+            <button id="stop" type="button" disabled><i aria-hidden="true"></i>Stop</button>
+          </div>
+        </div>
+      </section>
+      <aside class="details" aria-labelledby="detail-heading">
+        <h2 id="detail-heading">Streamgegevens</h2>
+        <div id="profile">
+          <span aria-hidden="true" id="avatar"></span>
+          <div class="person"><strong id="name">Geen profiel gekozen</strong><span id="profile-name">TikTok LIVE</span></div>
+        </div>
+        <dl>
+          <div><dt>Titel</dt><dd id="stream-title">—</dd></div>
+          <div><dt>Status</dt><dd id="live-status">—</dd></div>
+          <div><dt>Kijkers</dt><dd id="viewers">—</dd></div>
+          <div><dt>Gestart om</dt><dd id="started">—</dd></div>
+          <div><dt>Resolutie</dt><dd id="resolution">—</dd></div>
+          <div><dt>Leeftijdsgrens</dt><dd id="age">—</dd></div>
+        </dl>
+        <p id="origin" hidden></p>
+      </aside>
+    </div>
+    <section id="alternatives" hidden>
+      <p>Andere kijkopties voor <strong id="options-name"></strong></p>
+      <div><a id="hondje" target="_blank" rel="noopener noreferrer">Hondje Woef ↗</a>
+      <a id="official" target="_blank" rel="noopener noreferrer">TikTok ↗</a></div>
+    </section>
+    <section id="selection" aria-labelledby="live-heading" hidden>
+      <div class="list-header"><h2 id="live-heading">Nu live</h2><span>Internationale selectie van Tik.Tools</span></div>
+      <div id="channels"></div>
+    </section>
+  </main>
+  <footer><span>Livekamer</span><span>Openbare streams · Zonder TikTok-login</span></footer>
+  <dialog id="guide" aria-labelledby="help-title">
+    <button class="icon-button" id="close" aria-label="Sluiten" type="button">×</button>
+    <h2 id="help-title">Hoe werkt Livekamer?</h2>
+    <h3>Een LIVE zoeken</h3>
+    <p>Vul een naam, @naam of volledige TikTok-profiel- of LIVE-link in. Klik op <b>LIVE bekijken</b>. Als er een openbare videobron beschikbaar is, start de video met het geluid uit.</p>
+    <h3>Beeldkwaliteit</h3>
+    <p>Kies een beschikbare kwaliteit onder de speler. Bij één kwaliteit blijft de keuzelijst vergrendeld. De resolutie geeft het getoonde beeld weer.</p>
+    <h3>Wat kan ik bekijken?</h3>
+    <p>Alleen openbare streams. TikTok kan aanvragen vanuit de browser blokkeren. De LIVE-status blijft dan onbekend. Je kunt ook een directe HLS-, DASH- of MP4-link plakken als de bron weergave in je browser toestaat.</p>
+    <h3>Privacy en bronnen</h3>
+    <p>Livekamer vraagt openbare gegevens op bij TikTok zonder je TikTok-login mee te sturen. De internationale lijst van Tik.Tools bevat maximaal tien kanalen en ontvangt je zoekterm niet. De videobron kan je verbinding registreren. Volledige anonimiteit is niet gegarandeerd.</p>
+    <p>Externe links openen andere websites die je bestaande aanmelding kunnen gebruiken.</p>
+  </dialog>
 </body>
 </html>

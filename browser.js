@@ -1,156 +1,239 @@
-"use strict";
-function classifySource(raw, chosen = "auto", allowLoopback = false) {
-  const text = raw.trim();
-  if (/^@?[A-Za-z0-9._]{1,24}$/.test(text)) {
-    const name = text.replace(/^@/, "");
-    return {type: "tiktok", name, url: "https://www.tiktok.com/@" + name + "/live"};
+(() => {
+  "use strict";
+  const el=id=>document.getElementById(id);
+  const input=el("stream-url"), form=el("stream-form"), format=el("stream-format");
+  const video=el("video"), screen=el("screen"), source=window.LiveSource;
+  const directory=source.directory();
+  const local=["127.0.0.1","localhost"].includes(location.hostname);
+  const time=new Intl.DateTimeFormat("nl-BE",{hour:"2-digit",minute:"2-digit",timeZone:"Europe/Brussels"});
+  const count=new Intl.NumberFormat("nl-BE");
+  let current=null, controller, attempt=0;
+  const text=(id,value)=>{el(id).textContent=value;};
+  function field(id,value) {
+    const empty=value==null || value==="";
+    text(id,empty?"—":value);
+    el(id).classList.toggle("empty",empty);
   }
-  let parsed;
-  try { parsed = new URL(/^https?:\/\//i.test(text) ? text : "https://" + text); }
-  catch { throw new Error("Gebruik een geldige URL."); }
-  const loopback = allowLoopback && ["localhost", "127.0.0.1"].includes(parsed.hostname);
-  if ((parsed.protocol !== "https:" && !(loopback && parsed.protocol === "http:")) || parsed.username || parsed.password) throw new Error("Gebruik een HTTPS-link zonder inloggegevens in de URL.");
-  const host = parsed.hostname.toLowerCase();
-  if (["tiktok.com", "www.tiktok.com", "m.tiktok.com", "vt.tiktok.com", "vm.tiktok.com"].includes(host)) {
-    const match = parsed.pathname.match(/^\/@([A-Za-z0-9._]{1,24})(?:\/live)?\/?$/);
-    if (match) return {type: "tiktok", name: match[1], url: "https://www.tiktok.com/@" + match[1] + "/live"};
-    if ((["vt.tiktok.com", "vm.tiktok.com"].includes(host) && /^\/[A-Za-z0-9_-]+\/?$/.test(parsed.pathname)) || /^\/t\/[A-Za-z0-9_-]+\/?$/.test(parsed.pathname)) return {type: "tiktok", url: parsed.href};
-    throw new Error("Gebruik een TikTok-profiel of LIVE-link.");
+  function status(label,tone="idle") {
+    text("state",label);
+    el("state").dataset.tone=tone;
   }
-  let type = chosen;
-  if (type === "auto") {
-    const pathname = parsed.pathname.toLowerCase();
-    type = pathname.endsWith(".m3u8") ? "hls" : pathname.endsWith(".mpd") ? "dash" : /\.(mp4|webm|m4v|ogv)$/.test(pathname) ? "file" : "";
+  function show(state,title,explanation,retry=false) {
+    screen.dataset.state=state;
+    el("placeholder").hidden=false;
+    video.hidden=true;
+    text("heading",title);
+    text("message",explanation);
+    el("again").hidden=!retry;
   }
-  if (!["hls", "dash", "file"].includes(type)) throw new Error("Kies het videoformaat als de directe link geen herkenbare bestandsextensie heeft.");
-  return {type, url: parsed.href};
-}
-// Only use a media URL actually released by TikTok for this request. Do not
-// reinterpret access denials, forward cookies, or try alternate endpoints.
-function selectLiveSource(payload) {
-  if (!payload || !Number.isInteger(payload.status_code)) throw new Error("TikTok gaf geen geldige LIVE-informatie terug.");
-  if (payload.status_code !== 0) throw new Error("TikTok geeft deze LIVE niet vrij voor je huidige browsersessie.");
-  if (payload.data?.status !== 2) throw new Error("TikTok bevestigt niet dat deze uitzending nu LIVE is.");
-  const stream = payload.data.stream_url;
-  if (!stream || typeof stream !== "object") throw new Error("TikTok heeft geen afspeelbare bron vrijgegeven.");
-  const mediaDomains = ["tiktokcdn.com", "tiktokcdn-us.com", "tiktokcdn-eu.com", "tiktokcdn.net", "tiktokv.com", "tiktokv.us"];
-  const candidates = [];
-  const add = (value, type) => {
-    if (typeof value !== "string") return;
-    try {
-      const url = new URL(value);
-      if (url.protocol !== "https:" || url.username || url.password || url.port || url.hash) return;
-      if (!mediaDomains.some(domain => url.hostname === domain || url.hostname.endsWith("." + domain))) return;
-      const extension = type === "hls" ? ".m3u8" : ".mpd";
-      if (!url.pathname.toLowerCase().endsWith(extension)) return;
-      candidates.push({type, url: url.href});
-    } catch { /* Invalid media source. */ }
-  };
-  for (const [field, type] of [["hls_pull_url", "hls"], ["hls_pull_url_map", "hls"], ["dash_pull_url", "dash"], ["dash_pull_url_map", "dash"]]) {
-    const values = stream[field];
-    if (values && typeof values === "object" && !Array.isArray(values)) Object.values(values).forEach(value => add(value, type));
-    else add(values, type);
+  function details(room,label) {
+    const name=room?.name;
+    text("avatar",name?name[0].toUpperCase():"");
+    text("name",room?.displayName || (name?"@"+name:"Geen profiel gekozen"));
+    text("profile-name",name && room.displayName?"@"+name:room?.byline || "TikTok LIVE");
+    field("stream-title",room?.title);
+    field("live-status",label);
+    field("viewers",room?.viewers==null?null:count.format(room.viewers));
+    field("started",room?.startTime?time.format(room.startTime):null);
+    field("resolution",null);
+    field("age",room?.age==null?null:room.age?"18+":"Geen");
+    el("origin").hidden=!room?.source;
+    text("origin",room?.source?"Gegevens van "+room.source:"");
   }
-  try {
-    let details = stream.live_core_sdk_data?.pull_data?.stream_data;
-    if (typeof details === "string") details = JSON.parse(details);
-    for (const variant of Object.values(details?.data || {})) {
-      add(variant?.main?.hls, "hls");
-      add(variant?.main?.dash, "dash");
+  function alternatives() {
+    if (current?.type!=="tiktok") return;
+    text("options-name","@"+current.name);
+    el("hondje").href="https://hondjewoef.com/live-connect/"+current.name;
+    el("official").href=current.url;
+    el("alternatives").hidden=false;
+  }
+  function playbackState(key) {
+    const byName=current?.type==="tiktok";
+    if (key==="error" || key==="ended") {
+      const ended=key==="ended";
+      el("stop").disabled=true;
+      show(ended?"ended":"error",ended?"Uitzending afgelopen":"Geen beeld beschikbaar",
+        ended?"De videobron heeft het afspelen beëindigd.":
+        "De videobron is verlopen, niet bereikbaar of niet geschikt voor deze browser.",true);
+      status(ended?"Afgelopen":"Afspelen mislukt",ended?"idle":"error");
+      if (ended || !byName) field("live-status",ended?"Afgelopen":"Onbekend");
+      field("resolution",null);
+      playback.stop();
+      if (!ended) alternatives();
+      return;
     }
-  } catch { /* Unsupported metadata. */ }
-  if (!candidates.length) throw new Error("TikTok heeft geen HTTPS HLS- of DASH-videobron voor je browsersessie vrijgegeven.");
-  return candidates.find(item => item.type === "hls") || candidates[0];
-}
-
-async function lookupTikTokLive(name, signal, request = fetch) {
-  if (!/^[A-Za-z0-9._]{1,24}$/.test(name)) throw new Error("Gebruik de volledige TikTok LIVE-link met gebruikersnaam.");
-  const endpoint = new URL("https://webcast.tiktok.com/webcast/room/info_by_user/");
-  endpoint.searchParams.set("aid", "1988");
-  endpoint.searchParams.set("unique_id", name);
-  let response;
-  try {
-    // Let the browser use only the cookies TikTok and the browser permit. A
-    // rejected cross-origin request is a final result, not a reason to bypass it.
-    response = await request(endpoint.href, {method: "GET", mode: "cors", credentials: "include", redirect: "error", cache: "no-store", referrerPolicy: "no-referrer", signal});
-  } catch {
-    if (signal?.aborted) throw new Error("De LIVE-aanvraag is gestopt of heeft te lang geduurd.");
-    throw new Error("De browser kon TikToks LIVE-informatie niet lezen. TikTok staat deze externe aanvraag mogelijk niet toe.");
+    if (key==="loading") {
+      field("resolution",null);
+      show("starting","Video laden","De speler maakt verbinding met de videobron.");
+      status("Video laden","loading");
+      return;
+    }
+    video.hidden=false;
+    el("placeholder").hidden=true;
+    screen.dataset.state="video";
+    if (key==="playing") {
+      status(byName?"LIVE":"Speelt af","success");
+      field("live-status",byName?"LIVE":"Speelt af");
+    } else if (key==="waiting") status("Bufferen","loading");
+    else if (key==="blocked") status("Druk op afspelen");
+    else if (key==="paused") status("Gepauzeerd");
   }
-  if (!response.ok) throw new Error("TikTok heeft de LIVE-aanvraag geweigerd.");
-  let payload;
-  try { payload = await response.json(); }
-  catch { throw new Error("TikTok gaf geen geldige LIVE-informatie terug."); }
-  return selectLiveSource(payload);
-}
-
-if (typeof module !== "undefined") module.exports = {classifySource, selectLiveSource, lookupTikTokLive};
-if (typeof document !== "undefined") (() => {
-  const $ = id => document.getElementById(id);
-  const video = $("browser-video");
-  let player = null, serial = 0, pendingLookup = null;
-  const reset = () => {
-    ++serial;
-    if (pendingLookup) { pendingLookup.abort(); pendingLookup = null; }
-    if (player) { try { player.destroy ? player.destroy() : player.reset(); } catch {} player = null; }
-    video.pause(); video.removeAttribute("src"); video.load(); video.hidden = true;
-    $("browser-placeholder").hidden = false; $("browser-stop").disabled = true;
-    $("browser-screen").dataset.state = "idle";
-  };
-  const status = (message, error = false) => { $("browser-status").textContent = message; $("browser-status").classList.toggle("error", error); };
-  const failed = message => { reset(); $("browser-heading").textContent = "Videobron niet beschikbaar"; $("browser-description").textContent = message; status(message,true); };
-  const networkError = "De videobron is niet bereikbaar of staat afspelen vanaf deze website niet toe. Controleer de link en toegang bij de bron.";
-  video.addEventListener("playing", () => { if (!video.hidden) status("Video wordt afgespeeld."); });
-  video.addEventListener("waiting", () => { if (!video.hidden) status("Video buffert…"); });
-  video.addEventListener("error", () => { if (!video.hidden) failed(networkError); });
-  $("browser-stop").addEventListener("click", () => { reset(); $("browser-heading").textContent = "Klaar om te kijken"; $("browser-description").textContent = "Plak een toegankelijke videolink om te starten."; $("browser-title").textContent = "Geen actieve videobron"; status("Gestopt."); });
-  $("stream-form").addEventListener("submit", async event => {
-    event.preventDefault(); reset(); $("tiktok-options").hidden = true;
-    let source;
-    try { source = classifySource($("stream-url").value, $("stream-format").value, ["localhost", "127.0.0.1"].includes(location.hostname)); }
-    catch (error) { failed(error.message); return; }
-    if (source.type === "tiktok") {
-      $("tiktok-open").href = source.url; $("hondje-open").hidden = !source.name;
-      if (source.name) $("hondje-open").href = "https://hondjewoef.com/live-connect/" + encodeURIComponent(source.name);
-      $("browser-title").textContent = source.name ? "@" + source.name : "TikTok LIVE";
-      if (!source.name) { $("tiktok-options").hidden = false; failed("Gebruik de volledige TikTok LIVE-link met @gebruikersnaam."); return; }
-      const lookupToken = serial;
-      const controller = new AbortController();
-      pendingLookup = controller;
-      const timer = setTimeout(() => controller.abort(), 12000);
-      $("browser-heading").textContent = "LIVE-videobron zoeken";
-      $("browser-description").textContent = "De browser vraagt TikTok rechtstreeks om de videobron.";
-      $("browser-screen").dataset.state = "starting";
-      $("browser-stop").disabled = false;
-      status("LIVE-informatie ophalen bij TikTok…");
-      try {
-        source = await lookupTikTokLive(source.name, controller.signal);
-        if (serial !== lookupToken) return;
-      } catch (error) {
-        if (serial !== lookupToken) return;
-        $("tiktok-options").hidden = false;
-        failed(error.message);
-        return;
-      } finally {
-        clearTimeout(timer);
-        if (pendingLookup === controller) pendingLookup = null;
+  const playback=window.createPlayback({video,quality:el("quality"),onState:playbackState,
+    onResolution:(w,h)=>field("resolution",w+" × "+h)});
+  function reset() {
+    ++attempt;
+    controller?.abort();
+    controller=null;
+    current=null;
+    playback.stop();
+    el("stop").disabled=true;
+    el("alternatives").hidden=true;
+    el("watch").disabled=false;
+    details(null);
+    show("idle","Klaar om te kijken","Vul hierboven een naam in om te beginnen.");
+    status("Geen actieve stream");
+  }
+  function hint(value) {
+    el("input-message").hidden=!value;
+    text("input-message",value);
+  }
+  function edit() {
+    if (controller) reset();
+    el("clear").hidden=input.value.length===0;
+    el("paste").hidden=!el("clear").hidden;
+    el("format-row").hidden=true;
+    format.value="auto";
+    hint("");
+    el("again").hidden=true;
+  }
+  async function watch() {
+    hint("");
+    let target;
+    try {target=source.classifySource(input.value,format.value,local);}
+    catch (error) {
+      if (error.code==="format") el("format-row").hidden=false;
+      hint(error.message);
+      return;
+    }
+    reset();
+    current=target;
+    el("stop").disabled=false;
+    video.muted=true;
+    if (target.type!=="tiktok") {
+      details({displayName:"Directe video",byline:new URL(target.url).hostname},"Laden");
+      playback.open([target]);
+      return;
+    }
+    const token=attempt, name=target.name;
+    const abort=controller=new AbortController();
+    const timer=setTimeout(()=>abort.abort(),12000);
+    details({name},"Controleren");
+    status("LIVE zoeken","loading");
+    show("starting","LIVE zoeken","We controleren de openbare uitzending van @"+name+".");
+    el("watch").disabled=true;
+    try {
+      const room=directory.match(name) || await source.lookupTikTokLive(name,abort.signal);
+      if (token!==attempt) return;
+      details(room,"LIVE");
+      if (room.sources.length) playback.open(room.sources);
+      else {
+        show("error","LIVE gevonden","Voor deze uitzending is geen openbare HLS- of DASH-link beschikbaar.",true);
+        status("Geen videobron","error");
+        el("stop").disabled=true;
+        alternatives();
       }
+    } catch (error) {
+      if (token!==attempt) return;
+      const ended=error.code==="ended", limited=error.code==="restricted";
+      const label=ended?"Afgelopen":limited?"Beperkte toegang":"Onbekend";
+      field("live-status",label);
+      show(ended?"ended":"error",ended?"Uitzending afgelopen":limited?"Beperkte toegang":"LIVE-status onbekend",error.message,!limited);
+      status(ended || limited?label:"Controle mislukt",ended?"idle":"error");
+      el("stop").disabled=true;
+      if (!limited && !ended) alternatives();
+    } finally {
+      clearTimeout(timer);
+      if (token===attempt) {controller=null;el("watch").disabled=false;}
     }
-    const token = serial;
-    const guardedFail = () => { if (serial === token) failed(networkError); };
-    const play = () => { if (serial === token) video.play().catch(() => { if (serial === token) status("Druk op de afspeelknop om te starten."); }); };
-    $("browser-title").textContent = source.type === "hls" ? "HLS livestream" : source.type === "dash" ? "DASH livestream" : "Directe video";
-    $("browser-placeholder").hidden = true; video.hidden = false; $("browser-stop").disabled = false; status("Videobron openen…");
+  }
+
+  form.addEventListener("submit",event=>{event.preventDefault(); void watch();});
+  input.addEventListener("input",edit);
+  format.addEventListener("change",()=>hint(""));
+  el("stop").onclick=reset;
+  el("again").onclick=()=>form.requestSubmit();
+  el("clear").onclick=()=>{input.value=""; edit(); input.focus();};
+  el("paste").onclick=async()=>{
     try {
-      if (source.type === "hls" && window.Hls?.isSupported()) {
-        player = new window.Hls(); player.attachMedia(video); player.on(window.Hls.Events.MEDIA_ATTACHED, () => { if (serial === token) player.loadSource(source.url); });
-        player.on(window.Hls.Events.MANIFEST_PARSED, play); player.on(window.Hls.Events.ERROR, (_, data) => { if (data.fatal) guardedFail(); });
-      } else if (source.type === "dash") {
-        if (!window.dashjs) return failed("De DASH-speler is niet beschikbaar.");
-        player = window.dashjs.MediaPlayer().create(); player.on(window.dashjs.MediaPlayer.events.ERROR, guardedFail); player.initialize(video, source.url, true);
-      } else if (source.type === "file" || video.canPlayType("application/vnd.apple.mpegurl")) { video.src = source.url; play(); }
-      else failed("Deze browser ondersteunt dit videoformaat niet.");
-    } catch { guardedFail(); }
-  });
-  window.addEventListener("pagehide", reset);
+      const clip=(await navigator.clipboard.readText()).trim();
+      if (!clip || clip.length>input.maxLength) throw Error();
+      input.value=clip;
+      edit();
+    } catch {hint("Plak de naam of link handmatig in het invoerveld.");}
+    input.focus();
+  };
+  el("info").onclick=()=>el("guide").showModal();
+  el("close").onclick=()=>el("guide").close();
+  window.addEventListener("pagehide",reset);
+  reset();
+  edit();
+
+  function element(tag,style,value) {
+    const node=document.createElement(tag);
+    node.className=style;
+    node.textContent=value;
+    return node;
+  }
+  async function refresh() {
+    if (document.hidden || directory.fresh) return;
+    el("selection").hidden=true;
+    const rows=await directory.load();
+    el("channels").replaceChildren(...rows.map(row=>{
+      const button=element("button","channel","");
+      const person=element("span","person","");
+      person.append(element("strong","",row.displayName || row.name),element("span","","@"+row.name));
+      button.type="button";
+      button.append(element("span","initial",row.name[0].toUpperCase()),person);
+      button.onclick=()=>{
+        input.value="@"+row.name;
+        edit();
+        form.requestSubmit();
+        screen.scrollIntoView({block:"center"});
+      };
+      return button;
+    }));
+    el("selection").hidden=rows.length===0;
+  }
+  document.addEventListener("visibilitychange",refresh);
+  void refresh();
+  setInterval(refresh,30000);
+
+  // The waves are a static illustration, redrawn only on resize.
+  const canvas=el("wave");
+  function paint() {
+    const w=canvas.clientWidth,h=canvas.clientHeight,dpr=Math.min(window.devicePixelRatio || 1,2);
+    if (!w || !h) return;
+    canvas.width=Math.round(w*dpr);
+    canvas.height=Math.round(h*dpr);
+    const ctx=canvas.getContext("2d");
+    if (!ctx) return;
+    ctx.scale(dpr,dpr);
+    const ink=ctx.createLinearGradient(0,0,w,0);
+    for (const [pos,color] of [[0,"#43ddb381"],[.18,"#50ecd599"],[.39,"#4cb6c32c"],
+      [.51,"#87a0f00c"],[.62,"#6675f127"],[.82,"#798cff9b"],[1,"#aa86f49a"]]) ink.addColorStop(pos,color);
+    ctx.strokeStyle=ink;
+    ctx.lineWidth=.85;
+    for (let i=0;i<30;i++) {
+      const p=i/29;
+      ctx.globalAlpha=.36+.55*Math.sin(p*Math.PI);
+      ctx.beginPath();
+      ctx.moveTo(-2,h*(.42+.20*p));
+      ctx.bezierCurveTo(w*.16,h*(-.01+.83*p),w*.26,h*(.85-.69*p),w*.5,h*(.38+.08*p));
+      ctx.bezierCurveTo(w*.73,h*(.05+.87*p),w*.84,h*(.91-.95*p),w+2,h*(.45+.12*p));
+      ctx.stroke();
+    }
+  }
+  paint();
+  if (window.ResizeObserver) new ResizeObserver(paint).observe(screen);
+  else window.addEventListener("resize",paint);
 })();

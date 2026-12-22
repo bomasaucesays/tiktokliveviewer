@@ -516,6 +516,7 @@ class Handler(BaseHTTPRequestHandler):
                 return self.send_json(404, {"message": "Videosegment is niet beschikbaar."})
             return self.send_bytes(200, data, "application/vnd.apple.mpegurl" if parts[3].endswith(".m3u8") else "video/mp2t")
         files = {"/": "local.html", "/local.html": "local.html", "/index.html": "index.html", "/browser.js": "browser.js", "/browser.css": "browser.css", "/app.js": "app.js",
+                 "/public-live.js": "public-live.js", "/playback.js": "playback.js",
                  "/account.js": "account.js", "/styles.css": "styles.css"}
         if path in files:
             filename = ROOT / files[path]
