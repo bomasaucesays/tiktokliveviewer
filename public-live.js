@@ -105,9 +105,12 @@ async function lookupTikTokLive(name, signal, request = fetch) {
     throw new LiveError("network","Je browser kon Tik.Tools niet bereiken. Controleer je verbinding en probeer het opnieuw.");
   }
   if (response.status===429) {
-    const wait = Number(response.headers?.get?.("Retry-After"));
-    const hint = wait>0 && Number.isFinite(wait) ? " Probeer het over "+Math.ceil(wait/60)+" min. opnieuw." : " Probeer het later opnieuw.";
-    throw new LiveError("limit","De gratis opzoeklimiet van Tik.Tools is bereikt."+hint);
+    let data;
+    try { data=await response.json(); } catch { /* The provider may send an empty body. */ }
+    const header=response.headers?.get?.("Retry-After");
+    const seconds=Number(header || data?.retry_after || data?.retryAfter || data?.retry_after_seconds);
+    const wait=Number.isFinite(seconds) ? seconds : (Date.parse(header)-Date.now())/1000;
+    throw rateLimit(wait);
   }
   if (response.status===404) throw new LiveError("notfound","Geen openbare LIVE gevonden voor @"+name+". Controleer de naam of probeer het later opnieuw.");
   if ([401,403].includes(response.status)) throw new LiveError("denied","Tik.Tools geeft deze uitzending niet vrij voor de openbare speler.");
@@ -116,6 +119,46 @@ async function lookupTikTokLive(name, signal, request = fetch) {
   try { payload = await response.json(); }
   catch { throw new LiveError("invalid","De LIVE-gegevens zijn niet leesbaar. Probeer het opnieuw."); }
   return parseRoom(payload,name);
+}
+
+function rateLimit(wait) {
+  const valid=Number.isFinite(wait) && wait>0;
+  const hint=valid ? " Probeer het over "+Math.ceil(wait/60)+" min. opnieuw." : " Probeer het later opnieuw.";
+  const error=new LiveError("limit","De gratis opzoeklimiet van Tik.Tools is bereikt."+hint);
+  if (valid) error.retryAfter=wait;
+  return error;
+}
+
+// Recent successful lookups stay in this tab's memory. A failed or ended
+// video is evicted immediately. No local storage, background retries or log.
+function recentRooms(lookup=lookupTikTokLive,now=Date.now) {
+  const entries=new Map();
+  let retryAt=0;
+  function forget(name) { if (name) entries.delete(name.toLowerCase()); }
+  function clear() { entries.clear(); }
+  function prune() {
+    for(const [key,item] of entries) if(now()>=item.expires) entries.delete(key);
+  }
+  async function get(name,signal) {
+    if (!validHandle(name)) throw new LiveError("invalid","Ongeldige gebruikersnaam.");
+    prune();
+    const key=name.toLowerCase();
+    const cached=entries.get(key);
+    if(cached) return cached.room;
+    if(now()<retryAt) throw rateLimit((retryAt-now())/1000);
+    try {
+      const room=await lookup(name,signal);
+      if(!signal?.aborted && room?.sources?.length) {
+        if(entries.size>=10) entries.delete(entries.keys().next().value);
+        entries.set(key,{room,expires:now()+120000});
+      }
+      return room;
+    } catch (error) {
+      if(error.code==="limit" && error.retryAfter>0) retryAt=now()+error.retryAfter*1000;
+      throw error;
+    }
+  }
+  return {get,forget,clear,prune};
 }
 
 function validHandle(name) {
@@ -204,6 +247,6 @@ function directory(request=fetch,now=Date.now) {
   return {load,match:name=>now()<expires?rows.find(row=>row.name.toLowerCase()===name.toLowerCase()):undefined,
     get fresh(){return now()<expires;}};
 }
-const LiveSource={classifySource,parseRoom,variants,lookupTikTokLive,parseTicker,directory};
+const LiveSource={classifySource,parseRoom,variants,lookupTikTokLive,parseTicker,directory,recentRooms};
 if (typeof module!=="undefined") module.exports=LiveSource;
 if (typeof window!=="undefined") window.LiveSource=LiveSource;

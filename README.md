@@ -19,7 +19,7 @@ Bij een zoekopdracht stuurt de speler alleen de openbare gebruikersnaam van de m
 
 Livekamer gebruikt de beschikbare openbare videobronnen. Browsers met ondersteuning voor live FLV via Media Source Extensions beginnen met FLV wanneer die variant beschikbaar is. Andere browsers beginnen met HLS. Bij een technische fout kan de speler één keer wisselen tussen de twee formaten van dezelfde kwaliteit. De speler stopt bij een expliciete toegangsweigering. Streams met een gemelde leeftijdsgrens of aanmeldplicht worden niet geopend.
 
-De website is openbaar. De speler slaat geen zoekgeschiedenis of accountgegevens op. TikTok, de videobron en externe diensten kunnen verbindingen registreren. Volledige anonimiteit is niet gegarandeerd. Links naar andere websites kunnen een bestaande aanmelding op die sites gebruiken.
+De website is openbaar. De speler bewaart recente openbare videolinks maximaal twee minuten in het geheugen van het tabblad om herhaalde aanvragen te beperken. Na een afspeelfout of het einde van een video vervalt de opgeslagen bron direct. Bij het verlaten van de pagina wordt het geheugen leeggemaakt. Er wordt geen zoekgeschiedenis op schijf opgeslagen. TikTok, de videobron en externe diensten kunnen verbindingen registreren. Volledige anonimiteit is niet gegarandeerd. Links naar andere websites kunnen een bestaande aanmelding op die sites gebruiken.
 
 ## GitHub Pages
 

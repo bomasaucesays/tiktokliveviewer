@@ -1,7 +1,7 @@
 "use strict";
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const {classifySource,parseRoom,variants,lookupTikTokLive,parseTicker,directory}=require("./public-live.js");
+const {classifySource,parseRoom,variants,lookupTikTokLive,parseTicker,directory,recentRooms}=require("./public-live.js");
 const hls="https://video.tiktokcdn.com/stream.m3u8?x=1";
 const dash="https://video.tiktokcdn.com/stream.mpd";
 const room=(more={})=>({status_code:0,data:{status:2,owner:{display_id:"demo",nickname:"Demo"},stream_url:{hls_pull_url:hls},...more}});
@@ -131,4 +131,44 @@ test("De speler herhaalt geen geweigerde of beperkte zoekopdracht",async()=>{
     assert.equal(calls,1);
   }
   await assert.rejects(lookupTikTokLive("a@b.com",undefined,async()=>{throw new Error("Onverwachte aanvraag");}),{code:"invalid"});
+});
+
+test("Een recente werkende link wordt tijdelijk hergebruikt, nooit na een fout of na het verlopen",async()=>{
+  let now=0,calls=0;
+  const cached=recentRooms(async name=>{calls++;return {name,sources:[{url:hls}]};},()=>now);
+  await cached.get("demo");
+  now=119999;
+  await cached.get("DEMO");
+  assert.equal(calls,1);
+  now=120000;
+  await cached.get("demo");
+  assert.equal(calls,2);
+  cached.forget("demo");
+  await cached.get("demo");
+  assert.equal(calls,3);
+  cached.clear();
+  await cached.get("demo");
+  assert.equal(calls,4);
+});
+test("Afgebroken of lege aanvragen worden niet bewaard",async()=>{
+  let calls=0;
+  const cached=recentRooms(async name=>{calls++;return {name,sources:calls===1?[]:[{url:hls}]};});
+  await cached.get("demo");
+  await cached.get("demo",{aborted:true});
+  await cached.get("demo");
+  assert.equal(calls,3);
+});
+test("Een door de aanbieder opgegeven wachttijd geldt ook bij een andere naam",async()=>{
+  let now=0,calls=0;
+  const cached=recentRooms((name,signal)=>lookupTikTokLive(name,signal,async()=>{
+    calls++;
+    return {ok:false,status:429,json:async()=>({retry_after:70})};
+  }),()=>now);
+  await assert.rejects(cached.get("demo"),{code:"limit",retryAfter:70});
+  now=20000;
+  await assert.rejects(cached.get("other"),{code:"limit",retryAfter:50});
+  assert.equal(calls,1);
+  now=70000;
+  await assert.rejects(cached.get("demo"),{code:"limit"});
+  assert.equal(calls,2);
 });

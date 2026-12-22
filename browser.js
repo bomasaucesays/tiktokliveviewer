@@ -3,7 +3,7 @@
   const el=id=>document.getElementById(id);
   const input=el("stream-url"), form=el("stream-form"), format=el("stream-format");
   const video=el("video"), screen=el("screen"), source=window.LiveSource;
-  const directory=source.directory();
+  const directory=source.directory(), recent=source.recentRooms();
   const local=["127.0.0.1","localhost"].includes(location.hostname);
   const time=new Intl.DateTimeFormat("nl-BE",{hour:"2-digit",minute:"2-digit",timeZone:"Europe/Brussels"});
   const count=new Intl.NumberFormat("nl-BE");
@@ -51,6 +51,7 @@
     const byName=current?.type==="tiktok";
     if (key==="error" || key==="ended") {
       const ended=key==="ended";
+      recent.forget(current?.name);
       el("stop").disabled=true;
       show(ended?"ended":"error",ended?"Uitzending afgelopen":"Geen beeld beschikbaar",
         ended?"De videobron heeft het afspelen beëindigd.":
@@ -116,6 +117,10 @@
       hint(error.message);
       return;
     }
+    if (target.name && current?.name?.toLowerCase()===target.name.toLowerCase() && !el("stop").disabled) {
+      if (!video.hidden && video.paused) video.play().catch(()=>status("Druk op afspelen"));
+      return;
+    }
     reset();
     current=target;
     el("stop").disabled=false;
@@ -135,7 +140,7 @@
     try {
       const listing=directory.match(name);
       // The listing can include a handle without current media URLs.
-      const room=listing?.sources.length ? listing : await source.lookupTikTokLive(name,abort.signal);
+      const room=listing?.sources.length ? listing : await recent.get(name,abort.signal);
       if (token!==attempt) return;
       details(room,"LIVE");
       if (room.sources.length) playback.open(room.sources);
@@ -181,7 +186,7 @@
   };
   el("info").onclick=()=>el("guide").showModal();
   el("close").onclick=()=>el("guide").close();
-  window.addEventListener("pagehide",reset);
+  window.addEventListener("pagehide",()=>{recent.clear();reset();});
   reset();
   edit();
 
@@ -192,15 +197,16 @@
     return node;
   }
   async function refresh() {
+    recent.prune();
     if (document.hidden || directory.fresh) return;
     el("selection").hidden=true;
     const rows=await directory.load();
     el("channels").replaceChildren(...rows.map(row=>{
       const button=element("button","channel","");
       const person=element("span","person","");
-      const subtitle=row.viewers==null ? "@"+row.name : count.format(row.viewers)+(row.viewers===1?" kijker":" kijkers");
+      const subtitle=!row.viewers ? "@"+row.name : count.format(row.viewers)+(row.viewers===1?" kijker":" kijkers");
       person.append(element("strong","",row.displayName || row.name),element("span","",subtitle));
-      button.title="@"+row.name+(row.viewers==null?"":" · "+count.format(row.viewers)+" kijkers");
+      button.title="@"+row.name+(!row.viewers?"":" · "+count.format(row.viewers)+" kijkers");
       button.type="button";
       button.append(element("span","initial",row.name[0].toUpperCase()),person);
       button.onclick=()=>{
