@@ -23,12 +23,14 @@ test("Directe video en handmatige formaatkeuze",()=>{
 });
 test("Geen TikTok-login, wel de gevraagde naam en beschikbare gegevens",async()=>{
   const result=await lookupTikTokLive("demo",undefined,async(url,options)=>{
-    assert.equal(new URL(url).hostname,"webcast.tiktok.com");
-    assert.equal(new URL(url).searchParams.get("unique_id"),"demo");
+    assert.equal(url,"https://api.tik.tools/webcast/room_video");
+    assert.equal(options.method,"POST");
+    assert.deepEqual(JSON.parse(options.body),{unique_id:"demo"});
+    assert.equal(options.referrerPolicy,"no-referrer");
     assert.equal(options.credentials,"omit");
     assert.equal(options.mode,"cors");
     assert.equal(options.redirect,"error");
-    assert.equal(options.headers,undefined);
+    assert.deepEqual(options.headers,{"Content-Type":"application/json"});
     return {ok:true,json:async()=>room({title:"Titel",user_count:0,create_time:1700000000})};
   });
   assert.equal(result.displayName,"Demo");
@@ -66,10 +68,13 @@ test("Unieke, vertrouwde kwaliteiten uit HLS- en SDK-informatie",()=>{
   assert.equal(variants({dash_pull_url:dash})[0].type,"dash");
   assert.equal(variants({hls:"http://video.tiktokcdn.com/a.m3u8"}).length,0);
 });
-test("De lijst verwerpt oude, afgeschermde of niet-afspeelbare resultaten",()=>{
+test("De lijst accepteert openbare namen zonder URL en verwerpt oude of afgeschermde resultaten",()=>{
   const now=Date.now();
   const channels=[channel,channel,{...channel,uniqueId:"other",isLive:0},{...channel,uniqueId:"hidden",sub_only:true},{uniqueId:"nourl"}];
-  assert.equal(parseTicker({channels,generatedAt:new Date(now).toISOString()},now).length,1);
+  const result=parseTicker({channels,generatedAt:new Date(now).toISOString()},now);
+  assert.equal(result.length,2);
+  assert.equal(result[1].name,"nourl");
+  assert.deepEqual(result[1].sources,[]);
   assert.equal(parseTicker({channels,generatedAt:now-601000},now).length,0);
   assert.equal(parseTicker({channels},now).length,0);
 });
@@ -89,4 +94,41 @@ test("De selectie deelt één aanvraag, matcht exact en verloopt",async()=>{
   assert.equal(dir.match("demo"),undefined);
   await dir.load();
   assert.equal(calls,2);
+});
+
+test("Tik.Tools levert per kwaliteit een gekoppelde HLS- en FLV-bron",()=>{
+  const flv="https://video.tiktokcdn.com/stream.flv";
+  const data={alive:true,stream_verified:true,default_quality:"hd",owner:{display_id:"demo",nickname:"Demo"},
+    user_count:15,stream_urls:{origin:{hls:hls+"2",flv:flv+"?origin",codec:"h264"},hd:{hls,flv,codec:"h264"},
+    ao:{flv:flv+"?audio"},hd1:{flv}},hlsPullUrl:hls,flvPullUrl:flv};
+  const r=parseRoom({status_code:0,data},"demo");
+  assert.equal(r.source,"Tik.Tools");
+  assert.equal(r.viewers,15);
+  assert.equal(r.sources.length,2);
+  assert.equal(r.sources[0].label,"HD");
+  assert.deepEqual(r.sources[0].fallback,{type:"flv",url:flv});
+  assert.equal(r.sources[1].fallback.url,flv+"?origin");
+});
+test("FLV werkt zonder HLS, een onbekend domein wordt nooit als reserve gebruikt",()=>{
+  const flv="https://video.tiktokcdn.com/stream.flv";
+  assert.equal(classifySource(flv).type,"flv");
+  assert.equal(variants({flvPullUrl:flv})[0].type,"flv");
+  assert.equal(variants({stream_urls:{hd:{flv}}})[0].type,"flv");
+  assert.equal(variants({stream_urls:{hd:{hls,flv:"https://other.example/live.flv"}}})[0].fallback,undefined);
+  assert.equal(variants({stream_urls:{ao:{flv}}}).length,0);
+});
+test("Alleen bevestigde openbare uitzendingen worden geopend",()=>{
+  const sample={alive:true,stream_verified:true,stream_urls:{sd:{hls}}};
+  for (const [changes,code] of [[{alive:false},"offline"],[{stream_verified:false},"unavailable"],[{isAgeRestricted:true},"restricted"],
+    [{alive:undefined},"unknown"],[{status:4},"ended"],[{isLive:false},"unknown"],[{login_required:true},"restricted"]]) {
+    assert.throws(()=>parseRoom({status_code:0,data:{...sample,...changes}},"demo"),{code});
+  }
+});
+test("De speler herhaalt geen geweigerde of beperkte zoekopdracht",async()=>{
+  for (const [status,code] of [[401,"denied"],[403,"denied"],[404,"notfound"],[429,"limit"],[503,"service"]]) {
+    let calls=0;
+    await assert.rejects(lookupTikTokLive("demo",undefined,async()=>{calls++;return {ok:false,status};}),{code});
+    assert.equal(calls,1);
+  }
+  await assert.rejects(lookupTikTokLive("a@b.com",undefined,async()=>{throw new Error("Onverwachte aanvraag");}),{code:"invalid"});
 });

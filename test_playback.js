@@ -82,3 +82,135 @@ test("DASH gebruikt de kwaliteitsindex van de bron",()=>{
     assert.equal(dash.stopped,true);
   } finally {player.stop();delete globalThis.dashjs;}
 });
+
+const flv={type:"flv",url:"https://video.tiktokcdn.com/stream.flv"};
+const paired={...live,label:"HD",fallback:flv};
+function engines(t) {
+  const f=fixture(), hls=[], flvs=[];
+  globalThis.Hls=class extends Events {
+    static Events={ERROR:"error",MEDIA_ATTACHED:"attach",MANIFEST_PARSED:"parsed"};
+    static isSupported(){return true;}
+    constructor(){super();hls.push(this);}
+    attachMedia(){this.emit("attach");}
+    loadSource(url){this.url=url;}
+    destroy(){this.released=true;}
+  };
+  globalThis.mpegts={
+    isSupported:()=>true,Events:{ERROR:"error"},
+    createPlayer(data) {
+      const instance=Object.assign(new Events(),{
+        data,attachMediaElement(video){this.video=video;},
+        load(){this.loaded=true;},destroy(){this.released=true;}
+      });
+      flvs.push(instance);
+      return instance;
+    }
+  };
+  t.after(()=>{f.player.stop();delete globalThis.Hls;delete globalThis.mpegts;});
+  return {...f,hls,flvs};
+}
+test("Een losse FLV speelt als openbare livevideo zonder cookies",t=>{
+  const {player,video,states,flvs}=engines(t);
+  player.open([flv]);
+  assert.equal(flvs.length,1);
+  assert.deepEqual(flvs[0].data,{...flv,isLive:true,cors:true,withCredentials:false});
+  assert.equal(flvs[0].video,video);
+  assert.equal(flvs[0].loaded,true);
+  assert.equal(states.at(-1),"playing");
+  player.stop();
+  assert.equal(flvs[0].released,true);
+});
+test("Bij een HLS-fout blijft de gekozen kwaliteit behouden en volgt één FLV-poging",t=>{
+  const {player,quality,states,hls,flvs}=engines(t);
+  const sd={type:"flv",url:"https://video.tiktokcdn.com/sd.flv"};
+  player.open([paired,{...live,url:"https://video.tiktokcdn.com/sd.m3u8",label:"SD",fallback:sd}]);
+  const stale=hls[0].events.error;
+  quality.value="1"; quality.onchange();
+  stale(null,{fatal:true});
+  assert.equal(flvs.length,0);
+  hls[1].emit("error",null,{fatal:true,response:{code:502}});
+  assert.equal(hls[1].released,true);
+  assert.equal(flvs.length,1);
+  assert.equal(flvs[0].data.url,sd.url);
+  assert.equal(quality.value,"1");
+  assert.equal(states.at(-1),"playing");
+  flvs[0].emit("error","NetworkError");
+  assert.equal(flvs[0].released,true);
+  assert.equal(states.at(-1),"error");
+  assert.equal(flvs.length,1);
+  assert.equal(hls.length,2);
+});
+test("Een expliciete weigering van HLS sluit de speler zonder tweede aanvraag",t=>{
+  const {player,states,hls,flvs}=engines(t);
+  for (const reason of [{fatal:true,response:{code:401}},{fatal:false,response:{code:"403"}},{networkDetails:{status:403}}]){
+    player.open([paired]);
+    hls.at(-1).emit("error",null,reason);
+    assert.equal(hls.at(-1).released,true);
+    assert.equal(states.at(-1),"error");
+    assert.equal(flvs.length,0);
+  }
+});
+test("Bij een vastgelopen start schakelt de speler na twaalf seconden naar FLV",t=>{
+  const {player,states,hls,flvs}=engines(t);
+  t.mock.timers.enable({apis:["setTimeout"]});
+  player.open([paired]);
+  t.mock.timers.tick(11999);
+  assert.equal(flvs.length,0);
+  t.mock.timers.tick(1);
+  assert.equal(hls[0].released,true);
+  assert.equal(flvs.length,1);
+  assert.equal(states.at(-1),"playing");
+  t.mock.timers.tick(60000);
+  assert.equal(states.at(-1),"playing");
+  player.stop();
+  player.open([paired]);
+  player.stop();
+  t.mock.timers.tick(60000);
+  assert.equal(flvs.length,1);
+});
+test("Ongeldige FLV-reservebronnen worden geweigerd",t=>{
+  const {player,states,hls,flvs}=engines(t);
+  for (const url of ["https://user:pass@video.example/video.flv","http://video.example/video.flv","javascript:alert(1)",live.url]){
+    player.open([{...paired,fallback:{...flv,url}}]);
+    hls.at(-1).emit("error",null,{fatal:true});
+    assert.equal(states.at(-1),"error");
+    assert.equal(flvs.length,0);
+  }
+});
+test("Een fout van het video-element kan geen eerdere stream hervatten",t=>{
+  const {player,video,states,hls,flvs}=engines(t);
+  player.open([paired]);
+  hls[0].emit("parsed");
+  video.error={code:3};
+  video.emit("error");
+  assert.equal(flvs.length,1);
+  assert.equal(states.at(-1),"playing");
+  const stale=flvs[0].events.error;
+  player.open([file]);
+  stale("MediaError");
+  assert.equal(states.at(-1),"playing");
+  assert.equal(flvs[0].released,true);
+});
+
+test("Een browser met live MSE gebruikt FLV en houdt HLS achter de hand",t=>{
+  const {player,flvs,hls,states}=engines(t);
+  globalThis.mpegts.getFeatureList=()=>({mseLivePlayback:true});
+  player.open([paired]);
+  assert.equal(flvs.length,1);
+  assert.equal(hls.length,0);
+  flvs[0].emit("error","NetworkError","EarlyEof",{code:502});
+  assert.equal(hls.length,1);
+  assert.equal(hls[0].url,live.url);
+  hls[0].emit("error",null,{fatal:true});
+  assert.equal(flvs.length,1);
+  assert.equal(states.at(-1),"error");
+});
+test("FLV sluit bij een toegangsweigering zonder een nieuwe aanvraag",t=>{
+  const {player,flvs,hls,states}=engines(t);
+  globalThis.mpegts.getFeatureList=()=>({mseLivePlayback:true});
+  player.open([paired]);
+  flvs[0].emit("error","NetworkError","HttpStatusCodeInvalid",{code:403});
+  assert.equal(flvs[0].released,true);
+  assert.equal(hls.length,0);
+  assert.equal(states.at(-1),"error");
+});

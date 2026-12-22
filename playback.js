@@ -36,32 +36,52 @@ function createPlayback({video, quality, onState, onResolution}) {
     menu([[0,"Automatisch"]],0);
   }
   function stop() { sources=[]; release(); }
+  function mediaUrl(item) {
+    if (!["file","hls","dash","flv"].includes(item?.type) || typeof item.url!=="string") return null;
+    let url;
+    try {url=new URL(item.url);} catch {return null;}
+    const local=["localhost","127.0.0.1"];
+    const test=url.protocol==="http:" && local.includes(url.hostname) && local.includes(host.location?.hostname);
+    if ((!test && url.protocol!=="https:") || url.username || url.password) return null;
+    return url.href;
+  }
   function open(list) {
     const seen=new Set();
-    sources=list.filter(item=>{
-      if (!["file","hls","dash"].includes(item?.type)) return false;
-      let url;
-      try {url=new URL(item.url);} catch {return false;}
-      const local=["localhost","127.0.0.1"];
-      const test=url.protocol==="http:" && local.includes(url.hostname) && local.includes(host.location?.hostname);
-      if ((!test && url.protocol!=="https:") || url.username || url.password || seen.has(url.href)) return false;
-      seen.add(url.href);
+    sources=(Array.isArray(list)?list:[]).filter(item=>{
+      const url=mediaUrl(item);
+      if (!url || seen.has(url)) return false;
+      seen.add(url);
       return true;
     });
     start(0);
   }
-  function start(index) {
+  function start(index,usingFallback=false) {
     release();
-    const item=sources[index];
-    if (!item) return onState("error");
+    const selected=sources[index];
+    if (!selected) return onState("error");
+    // On browsers with streaming MSE, use the public low-latency FLV first.
+    // Other browsers start with HLS. Never mix qualities or retry a refusal.
+    const flvUrl=selected.fallback?.type==="flv" && mediaUrl(selected.fallback);
+    const paired=selected.type==="hls" && flvUrl && flvUrl!==mediaUrl(selected) && !!host.mpegts;
+    let preferFlv=false;
+    try { preferFlv=Boolean(paired && host.mpegts.getFeatureList?.().mseLivePlayback); } catch {}
+    const item=preferFlv!==usingFallback?selected.fallback:selected;
+    const hasBackup=paired && !usingFallback;
     const run=current={cleanup:[]};
     const active=()=>current===run;
-    run.fail=()=>{ if (active()) {stop(); onState("error");} };
+    const denied=error=>[error?.response?.code,error?.response?.status,error?.networkDetails?.status,
+      error?.status,error?.code].some(value=>[401,403].includes(Number(value)));
+    run.fail=(error)=>{
+      if (!active()) return;
+      if (hasBackup && !denied(error)) return start(index,true);
+      stop();
+      onState("error",denied(error)?"denied":"unavailable");
+    };
     const state=key=>{
       if (!active() || key===run.state) return;
       run.state=key;
       clearTimeout(run.timer);
-      if (key==="loading" || key==="waiting") run.timer=setTimeout(run.fail,25000);
+      if (key==="loading" || key==="waiting") run.timer=setTimeout(run.fail,hasBackup?12000:25000);
       onState(key);
     };
     const listen=(target,event,callback)=>{
@@ -79,7 +99,7 @@ function createPlayback({video, quality, onState, onResolution}) {
       catch (error) {
         if (!active() || error?.name==="AbortError") return;
         if (error?.name==="NotAllowedError") state("blocked");
-        else run.fail();
+        else run.fail(error);
       }
     };
     menu(sources.map((source,i)=>[i,source.label || (sources.length===1?"Automatisch":"Bron "+(i+1))]),
@@ -106,20 +126,34 @@ function createPlayback({video, quality, onState, onResolution}) {
     listen(video,"waiting",()=>{if (!video.paused) state("waiting");});
     listen(video,"pause",()=>{if (video.paused && !video.ended && run.started) state("paused");});
     listen(video,"ended",()=>state("ended"));
-    listen(video,"error",()=>{if(video.error) run.fail();});
+    listen(video,"error",()=>{if(video.error) run.fail(video.error);});
     state("loading");
+    if (!active()) return;
     try {
       if (item.type==="hls" && host.Hls?.isSupported()) {
         const Hls=host.Hls;
         const hls=new Hls({xhrSetup:xhr=>{xhr.withCredentials=false;}});
         run.destroy=()=>hls.destroy();
-        listen(hls,Hls.Events.ERROR,(_,data)=>{if (data?.fatal || [401,403].includes(data?.response?.code)) run.fail();});
+        listen(hls,Hls.Events.ERROR,(_,data)=>{
+          if (data?.fatal || denied(data)) run.fail(data);
+        });
         listen(hls,Hls.Events.MEDIA_ATTACHED,()=>hls.loadSource(item.url));
         listen(hls,Hls.Events.MANIFEST_PARSED,()=>{
           levels(hls.levels,level=>{hls.currentLevel=level;});
           void play();
         });
         hls.attachMedia(video);
+      } else if (item.type==="flv" && host.mpegts?.isSupported()) {
+        const api=host.mpegts;
+        const player=api.createPlayer({
+          type:"flv",url:item.url,isLive:true,cors:true,withCredentials:false
+        },{enableWorker:false,enableStashBuffer:false,autoCleanupSourceBuffer:true,referrerPolicy:"no-referrer"});
+        run.destroy=()=>player.destroy();
+        listen(player,api.Events.ERROR,(type,detail,info)=>run.fail(info || detail || type));
+        player.attachMediaElement(video);
+        if (!active()) return;
+        player.load();
+        void play();
       } else if (item.type==="dash" && host.dashjs?.MediaPlayer) {
         const api=host.dashjs.MediaPlayer, dash=api().create();
         run.destroy=()=>dash.reset();
@@ -139,7 +173,7 @@ function createPlayback({video, quality, onState, onResolution}) {
         video.src=item.url;
         void play();
       } else run.fail();
-    } catch {run.fail();}
+    } catch (error) {run.fail(error);}
   }
   menu([[0,"Automatisch"]],0);
   return {open,stop};

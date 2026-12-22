@@ -9,13 +9,15 @@
 3. Kies onder de speler een kwaliteit als de bron er meer dan één aanbiedt. De weergegeven resolutie komt van het afgespeelde beeld.
 4. Met **Stop** annuleer je de zoekopdracht of beëindig je het afspelen.
 
-Je ziet de beschikbare profielnaam, titel, LIVE-status, het aantal kijkers en de starttijd in Belgische tijd. Ontbrekende gegevens blijven onbekend. Je kunt ook een directe HTTPS-videolink plakken voor HLS, MPEG-DASH, MP4 of WebM.
+Je ziet de beschikbare profielnaam, titel, LIVE-status, het aantal kijkers en de starttijd in Belgische tijd. Ontbrekende gegevens blijven onbekend. Je kunt ook een directe HTTPS-videolink plakken voor HLS, FLV, MPEG-DASH, MP4 of WebM.
 
 ## Beschikbaarheid en privacy
 
-De [openbare lijst van Tik.Tools](https://tik.tools/docs) bevat maximaal tien internationale kanalen. Livekamer haalt die selectie ten hoogste eens per vijf minuten per geopende pagina op en toont alleen resultaten met een herkenbare videobron. De selectie ontvangt geen zoekopdrachten. De [Belgische ranglijst van TokTokData](https://toktokdata.live/rankings/be/popular-live) opent apart.
+De [openbare lijst van Tik.Tools](https://tik.tools/docs) bevat maximaal tien internationale kanalen. Livekamer haalt die selectie ten hoogste eens per vijf minuten per geopende pagina op. De lijst kan alleen namen en kijkersaantallen bevatten. De speler haalt de videobron op zodra je een kanaal kiest. De [Belgische ranglijst van TokTokData](https://toktokdata.live/rankings/be/popular-live) opent apart.
 
-Bij een exacte naamovereenkomst gebruikt de speler de openbare selectie. Andere namen vraagt je browser rechtstreeks bij TikTok op, zonder accountcookies. Dit is een ongedocumenteerde aanvraag. TikTok kan de aanvraag of externe weergave blokkeren. Een onbekende status zegt niets over de vraag of de maker live is. Inloggen, leeftijdscontroles en afgeschermde streams worden in deze versie niet ondersteund.
+Bij een zoekopdracht stuurt de speler alleen de openbare gebruikersnaam van de maker naar [Tik.Tools](https://tik.tools/docs) via `/webcast/room_video`. De [SDK](https://github.com/tiktool/tiktok-live-recorder) ondersteunt aanvragen zonder sleutel met een limiet per IP-adres. Er gaan geen TikTok-inloggegevens of extra linkparameters mee. Als de lijst al een geldige bron voor dezelfde naam bevat, is deze aanvraag overbodig.
+
+Livekamer gebruikt de beschikbare openbare videobronnen. Browsers met ondersteuning voor live FLV via Media Source Extensions beginnen met FLV wanneer die variant beschikbaar is. Andere browsers beginnen met HLS. Bij een technische fout kan de speler één keer wisselen tussen de twee formaten van dezelfde kwaliteit. De speler stopt bij een expliciete toegangsweigering. Streams met een gemelde leeftijdsgrens of aanmeldplicht worden niet geopend.
 
 De website is openbaar. De speler slaat geen zoekgeschiedenis of accountgegevens op. TikTok, de videobron en externe diensten kunnen verbindingen registreren. Volledige anonimiteit is niet gegarandeerd. Links naar andere websites kunnen een bestaande aanmelding op die sites gebruiken.
 

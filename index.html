@@ -7,12 +7,13 @@
   <meta name="referrer" content="no-referrer">
   <title>Livekamer — TikTok LIVE kijken</title>
   <link rel="stylesheet" href="styles.css">
-  <link rel="stylesheet" href="browser.css?v=6">
+  <link rel="stylesheet" href="browser.css?v=7">
   <script defer src="https://cdn.jsdelivr.net/npm/hls.js@1.5.18/dist/hls.min.js" crossorigin="anonymous"></script>
   <script defer src="https://cdn.jsdelivr.net/npm/dashjs@4.7.4/dist/dash.all.min.js" crossorigin="anonymous"></script>
-  <script defer src="public-live.js?v=6"></script>
-  <script defer src="playback.js?v=6"></script>
-  <script defer src="browser.js?v=6"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/mpegts.js@1.8.2/dist/mpegts.min.js" crossorigin="anonymous"></script>
+  <script defer src="public-live.js?v=7"></script>
+  <script defer src="playback.js?v=7"></script>
+  <script defer src="browser.js?v=7"></script>
 </head>
 <body>
   <header class="topbar">
@@ -23,7 +24,7 @@
     </nav>
   </header>
   <main>
-    <div class="intro"><h1>TikTok <span>LIVE</span> kijken</h1><p>Zoek een openbare uitzending met een gebruikersnaam of een TikTok-link.</p></div>
+    <div class="intro"><h1>TikTok <span>LIVE</span> kijken</h1><p>Zoek via Tik.Tools een openbare uitzending met een gebruikersnaam of TikTok-link.</p></div>
     <form id="stream-form" autocomplete="off">
       <div class="form-row">
         <div class="input-wrap">
@@ -36,7 +37,7 @@
       </div>
       <div id="format-row" hidden>
         <label for="stream-format">Videoformaat</label>
-        <select id="stream-format"><option value="auto">Automatisch</option><option value="hls">HLS / M3U8</option><option value="dash">DASH / MPD</option><option value="file">MP4 / WebM</option></select>
+        <select id="stream-format"><option value="auto">Automatisch</option><option value="hls">HLS / M3U8</option><option value="dash">DASH / MPD</option><option value="flv">FLV</option><option value="file">MP4 / WebM</option></select>
       </div>
       <p id="input-message" role="alert" hidden></p>
     </form>
@@ -96,9 +97,9 @@
     <h3>Beeldkwaliteit</h3>
     <p>Kies een beschikbare kwaliteit onder de speler. Bij één kwaliteit blijft de keuzelijst vergrendeld. De resolutie geeft het getoonde beeld weer.</p>
     <h3>Wat kan ik bekijken?</h3>
-    <p>Alleen openbare streams. TikTok kan aanvragen vanuit de browser blokkeren. De LIVE-status blijft dan onbekend. Je kunt ook een directe HLS-, DASH- of MP4-link plakken als de bron weergave in je browser toestaat.</p>
+    <p>Alleen openbare streams. Een LIVE kan intussen afgelopen zijn. Tik.Tools beperkt het aantal gratis aanvragen per IP-adres. Je kunt ook een directe HLS-, FLV-, DASH- of MP4-link plakken als de bron weergave in je browser toestaat.</p>
     <h3>Privacy en bronnen</h3>
-    <p>Livekamer vraagt openbare gegevens op bij TikTok zonder je TikTok-login mee te sturen. De internationale lijst van Tik.Tools bevat maximaal tien kanalen en ontvangt je zoekterm niet. De videobron kan je verbinding registreren. Volledige anonimiteit is niet gegarandeerd.</p>
+    <p>Bij een zoekopdracht ontvangt Tik.Tools de gebruikersnaam van de maker. Je TikTok-login en de overige delen van een geplakte profiellink blijven buiten de aanvraag. Video speelt rechtstreeks vanaf de videobron. De videobron kan je verbinding registreren. Volledige anonimiteit is niet gegarandeerd.</p>
     <p>Externe links openen andere websites die je bestaande aanmelding kunnen gebruiken.</p>
   </dialog>
 </body>

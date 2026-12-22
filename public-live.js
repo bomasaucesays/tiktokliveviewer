@@ -22,9 +22,9 @@ function classifySource(raw, chosen = "auto", allowLoopback = false) {
   let type = chosen;
   if (type === "auto") {
     const pathname = parsed.pathname.toLowerCase();
-    type = pathname.endsWith(".m3u8") ? "hls" : pathname.endsWith(".mpd") ? "dash" : /\.(mp4|webm|m4v|ogv)$/.test(pathname) ? "file" : "";
+    type = pathname.endsWith(".m3u8") ? "hls" : pathname.endsWith(".mpd") ? "dash" : pathname.endsWith(".flv") ? "flv" : /\.(mp4|webm|m4v|ogv)$/.test(pathname) ? "file" : "";
   }
-  if (!["hls", "dash", "file"].includes(type)) throw new LiveError("format", "Kies het formaat van deze directe videolink.");
+  if (!["hls", "dash", "flv", "file"].includes(type)) throw new LiveError("format", "Kies het formaat van deze directe videolink.");
   return {type, url: parsed.href};
 }
 // Only use a media URL actually released by TikTok for this request. Do not
@@ -32,62 +32,97 @@ function classifySource(raw, chosen = "auto", allowLoopback = false) {
 class LiveError extends Error {
   constructor(code,message) { super(message); this.code = code; }
 }
+const mediaDomains = ["tiktokcdn.com","tiktokcdn-us.com","tiktokcdn-eu.com","tiktokcdn.net","tiktokv.com","tiktokv.us","tiktokcdn-us.net","tiktokcdn-eu.net"];
+function mediaUrl(value, type) {
+  if (typeof value !== "string" || value.length>8192) return null;
+  try {
+    const url=new URL(value);
+    if (url.protocol!=="https:" || url.username || url.password || url.port || url.hash) return null;
+    if (!mediaDomains.some(base=>url.hostname===base || url.hostname.endsWith("."+base))) return null;
+    if (!url.pathname.toLowerCase().endsWith({hls:".m3u8",flv:".flv",dash:".mpd"}[type])) return null;
+    return url.href;
+  } catch {return null;}
+}
 function variants(stream) {
-  if (!stream || typeof stream !== "object") return [];
-  const mediaDomains = ["tiktokcdn.com", "tiktokcdn-us.com", "tiktokcdn-eu.com", "tiktokcdn.net", "tiktokv.com", "tiktokv.us","tiktokcdn-us.net","tiktokcdn-eu.net"];
-  const candidates = [];
-  const add = (value, type, key = "") => {
-    if (typeof value !== "string") return;
-    try {
-      const url = new URL(value);
-      if (url.protocol !== "https:" || url.username || url.password || url.port || url.hash) return;
-      if (!mediaDomains.some(domain => url.hostname === domain || url.hostname.endsWith("." + domain))) return;
-      const extension = type === "hls" ? ".m3u8" : ".mpd";
-      if (!url.pathname.toLowerCase().endsWith(extension)) return;
-      if (candidates.some(v => v.url === url.href)) return;
-      const labels = {origin:"Origineel", uhd:"Ultra HD", fhd:"Full HD", hd:"HD", sd:"SD", ld:"Laag", md:"Middel"};
-      const label = Object.hasOwn(labels, key.toLowerCase()) ? labels[key.toLowerCase()] : /^[A-Za-z0-9_ -]{1,20}$/.test(key) ? key.toUpperCase() : "";
-      candidates.push({type, url: url.href, label});
-    } catch { /* Invalid media source. */ }
-  };
-  for (const [field, type] of [["hls_pull_url", "hls"], ["hls_pull_url_map", "hls"], ["dash_pull_url", "dash"], ["dash_pull_url_map", "dash"], ["hls","hls"], ["dash","dash"]]) {
-    const values = stream[field];
-    if (values && typeof values === "object" && !Array.isArray(values)) Object.entries(values).forEach(([key,value]) => add(value, type, key));
-    else add(values, type);
+  if (!stream || typeof stream!=="object") return [];
+  const labels={origin:"Origineel",uhd_h:"Ultra HD+",uhd:"Ultra HD",fhd:"Full HD",hd_h:"HD+",hd:"HD",sd:"SD",ld:"Laag",sld:"Zeer laag",md:"Middel"};
+  const entries = [];
+  function add(raw,key="") {
+    if (!raw || typeof raw!=="object" || /^(ao|audio|audio_only)$/i.test(key)) return;
+    const hls=mediaUrl(raw.hls,"hls"), flv=mediaUrl(raw.flv,"flv"), dash=mediaUrl(raw.dash,"dash");
+    if (!hls && !flv && !dash) return;
+    const tier=key.toLowerCase();
+    const label=Object.hasOwn(labels,tier)?labels[tier]:/^[a-z0-9_ -]{1,20}$/i.test(key)?key.toUpperCase().replaceAll("_"," "):"";
+    const type=hls?"hls":dash?"dash":"flv";
+    const item={type,url:hls || dash || flv,label};
+    if (hls && flv) item.fallback={type:"flv",url:flv};
+    const preferred=key===stream.default_quality || item.url===stream.hlsPullUrl;
+    const codec=String(raw.codec || "").toLowerCase();
+    const priority=(/hevc|h265|hvc1/.test(codec)?10:0)+(type==="flv"?4:0)+(preferred?0:tier==="origin"?1:2);
+    entries.push({item,priority});
+  }
+  for(const [key,raw] of Object.entries(stream.stream_urls || {})) add(raw,key);
+  const primaryHls=stream.hlsPullUrl || stream.hls_pull_url || stream.hls;
+  const primaryFlv=stream.flvPullUrl || stream.flv_pull_url || stream.flv;
+  const primaryDash=stream.dash_pull_url || stream.dash;
+  add({hls:primaryHls,flv:primaryFlv,dash:primaryDash,codec:stream.codec});
+  for (const [type,map] of [["hls",stream.hls_pull_url_map],["dash",stream.dash_pull_url_map],["hls",stream.hls],["flv",stream.flv],["dash",stream.dash]]) {
+    if (map && typeof map==="object") for (const [label,url] of Object.entries(map)) add({[type]:url},label);
   }
   try {
-    let details = stream.live_core_sdk_data?.pull_data?.stream_data;
-    if (typeof details === "string") details = JSON.parse(details);
-    for (const [key, variant] of Object.entries(details?.data || {})) {
-      add(variant?.main?.hls, "hls", key);
-      add(variant?.main?.dash, "dash", key);
+    let details=stream.live_core_sdk_data?.pull_data?.stream_data;
+    if (typeof details==="string") details=JSON.parse(details);
+    for(const [key,value] of Object.entries(details?.data || {})) add(value?.main,key);
+  } catch { /* Optional metadata. */ }
+  const sources=[];
+  for(const {item} of entries.sort((a,b)=>a.priority-b.priority)) {
+    const previous=sources.find(s=>s.url===item.url || s.fallback?.url===item.url);
+    if(previous) {
+      if(!previous.fallback && item.fallback) previous.fallback=item.fallback;
+      if(!previous.label && item.label) previous.label=item.label;
+      continue;
     }
-  } catch { /* Unsupported metadata. */ }
-  const first = candidates.some(item => item.type === "hls") ? "hls" : "dash";
-  return candidates.filter(item => item.type === first).slice(0,12);
+    sources.push(item);
+  }
+  // Prefer one consistent set of qualities to duplicate FLV-only aliases.
+  const hls=sources.filter(s=>s.type==="hls");
+  return (hls.length?hls:sources).slice(0,12);
 }
 
+// Public, keyless lookup supported by the Tik.Tools recorder SDK. Only the
+// validated public creator handle goes into the request, never a pasted URL.
 async function lookupTikTokLive(name, signal, request = fetch) {
-  if (!/^[A-Za-z0-9._]{1,24}$/.test(name)) throw new Error("Gebruik de volledige TikTok LIVE-link met gebruikersnaam.");
-  const endpoint = new URL("https://webcast.tiktok.com/webcast/room/info_by_user/");
-  endpoint.searchParams.set("aid", "1988");
-  endpoint.searchParams.set("unique_id", name);
+  if (!validHandle(name)) throw new LiveError("invalid","Vul een geldige TikTok-gebruikersnaam in.");
   let response;
   try {
-    response = await request(endpoint.href, {method: "GET", mode: "cors", credentials: "omit", redirect: "error", cache: "no-store", referrerPolicy: "no-referrer", signal});
+    response = await request("https://api.tik.tools/webcast/room_video", {
+      method:"POST", headers:{"Content-Type":"application/json"},
+      body:JSON.stringify({unique_id:name}), credentials:"omit", mode:"cors",
+      redirect:"error", cache:"no-store", referrerPolicy:"no-referrer", signal
+    });
   } catch {
-    if (signal?.aborted) throw new Error("De LIVE-aanvraag is gestopt of heeft te lang geduurd.");
-    throw new Error("De browser kon TikToks LIVE-informatie niet lezen. TikTok staat deze externe aanvraag mogelijk niet toe.");
+    if (signal?.aborted) throw new LiveError("timeout","De aanvraag duurde te lang. Probeer het later opnieuw.");
+    throw new LiveError("network","Je browser kon Tik.Tools niet bereiken. Controleer je verbinding en probeer het opnieuw.");
   }
-  if (!response.ok) throw new LiveError("denied", response.status === 429 ? "TikTok vraagt om even te wachten. Probeer het later opnieuw." : "TikTok heeft de openbare aanvraag geweigerd.");
+  if (response.status===429) {
+    const wait = Number(response.headers?.get?.("Retry-After"));
+    const hint = wait>0 && Number.isFinite(wait) ? " Probeer het over "+Math.ceil(wait/60)+" min. opnieuw." : " Probeer het later opnieuw.";
+    throw new LiveError("limit","De gratis opzoeklimiet van Tik.Tools is bereikt."+hint);
+  }
+  if (response.status===404) throw new LiveError("notfound","Geen openbare LIVE gevonden voor @"+name+". Controleer de naam of probeer het later opnieuw.");
+  if ([401,403].includes(response.status)) throw new LiveError("denied","Tik.Tools geeft deze uitzending niet vrij voor de openbare speler.");
+  if (!response.ok) throw new LiveError("service","Tik.Tools is tijdelijk niet beschikbaar. Probeer het later opnieuw.");
   let payload;
   try { payload = await response.json(); }
-  catch { throw new Error("TikTok gaf geen geldige LIVE-informatie terug."); }
-  return parseRoom(payload, name);
+  catch { throw new LiveError("invalid","De LIVE-gegevens zijn niet leesbaar. Probeer het opnieuw."); }
+  return parseRoom(payload,name);
 }
 
+function validHandle(name) {
+  return typeof name==="string" && /^[a-z0-9._]{1,24}$/i.test(name) && !name.includes("..") && !name.endsWith(".");
+}
 
-function publicRoom(room, name, source) {
+function publicRoom(room, name, listing=false) {
   function flag(...keys) {
     const values = keys.map(k=>room[k]);
     if (values.some(v=>[true,1,"1","true"].includes(v))) return true;
@@ -99,24 +134,31 @@ function publicRoom(room, name, source) {
     throw new LiveError("restricted",age ? "Voor deze LIVE geldt een leeftijdsgrens." : "Deze uitzending is niet vrij toegankelijk.");
   }
   if ([4,"4"].includes(room.status)) throw new LiveError("ended","Deze LIVE is afgelopen.");
-  if ((source==="TikTok" || room.status != null) && ![2,"2","live","LIVE"].includes(room.status) ||
-      flag("isLive")===false || flag("alive")===false) throw new LiveError("unknown","Er is geen actieve LIVE bevestigd.");
+  if (flag("alive")===false && room.status==null && flag("isLive")!==true) {
+    throw new LiveError("offline","@"+name+" is volgens Tik.Tools momenteel niet live.");
+  }
+  if ((room.status!=null && ![2,"2","live","LIVE"].includes(room.status)) ||
+      flag("isLive")===false || flag("alive")===false ||
+      (!listing && room.status==null && flag("alive")!==true && flag("isLive")!==true)) {
+    throw new LiveError("unknown","Er is geen actieve LIVE bevestigd.");
+  }
+  if (flag("stream_verified")===false) throw new LiveError("unavailable","Tik.Tools kon de stream niet bevestigen. Probeer het straks opnieuw.");
   const who = room.owner?.display_id || room.owner?.unique_id || room.owner?.uniqueId;
   if (who && String(who).toLowerCase() !== name.toLowerCase()) throw new LiveError("unknown","De LIVE-gegevens horen bij een andere naam.");
   const start = Number(room.create_time ?? room.startTime ?? room.start_time);
   const started = start < 1e12 ? start*1000 : start;
   const viewers = room.user_count ?? room.viewerCount ?? room.liveRoomStats?.userCount;
   const clean = v => typeof v === "string" ? v.trim().slice(0,200) : "";
-  return {name, source, age, title:clean(room.title), displayName:clean(room.owner?.nickname || room.displayName),
+  return {name, source:"Tik.Tools", age, title:clean(room.title), displayName:clean(room.owner?.nickname || room.displayName),
     viewers:Number.isSafeInteger(viewers) && viewers>=0 ? viewers : null, region:clean(room.region),
     startTime:started>Date.UTC(2016,0,1) && started<Date.now()+60000 ? started : null,
-    sources:variants(source === "TikTok" ? room.stream_url : room.streamUrls)};
+    sources:variants(listing ? room.streamUrls : (room.stream_url || room))};
 }
 function parseRoom(payload,name) {
-  if (!Number.isInteger(payload?.status_code)) throw new LiveError("invalid","TikTok gaf geen leesbare LIVE-gegevens terug.");
-  if (payload.status_code!==0) throw new LiveError("denied","TikTok heeft voor dit profiel geen openbare LIVE vrijgegeven.");
+  if (!Number.isInteger(payload?.status_code)) throw new LiveError("invalid","Tik.Tools gaf geen leesbare LIVE-gegevens terug.");
+  if (payload.status_code!==0) throw new LiveError("denied","Tik.Tools heeft voor dit profiel geen openbare LIVE vrijgegeven.");
   if (!payload.data || typeof payload.data!=="object") throw new LiveError("unknown","Er zijn geen bevestigde LIVE-gegevens voor deze naam.");
-  return publicRoom(payload.data,name,"TikTok");
+  return publicRoom(payload.data,name);
 }
 function parseTicker(payload,now=Date.now()) {
   if (!Array.isArray(payload?.channels)) return [];
@@ -126,17 +168,17 @@ function parseTicker(payload,now=Date.now()) {
   const rows=[];
   for (const item of payload.channels) {
     const name=item?.uniqueId;
-    if (typeof name !== "string" || !/^[a-z0-9._]{1,24}$/i.test(name) || name.includes("..") || name.endsWith(".")) continue;
+    if (!validHandle(name)) continue;
     if (rows.some(row=>row.name.toLowerCase()===name.toLowerCase())) continue;
     try {
-      const room = publicRoom(item,name,"Tik.Tools");
-      if (room.sources.length) rows.push(room);
+      // The public ticker normally lists names and viewer counts only.
+      rows.push(publicRoom(item,name,true));
     } catch { /* Skip non-public or unavailable channels. */ }
     if (rows.length === 10) break;
   }
   return rows.sort((a,b)=>Number(b.region==="BE")-Number(a.region==="BE"));
 }
-// Small global selection. Never send the search term to this service.
+// Fetch the global selection once per five minutes. Resolve only on click.
 function directory(request=fetch,now=Date.now) {
   let pending=null, next=0, rows=[], expires=0;
   async function load() {

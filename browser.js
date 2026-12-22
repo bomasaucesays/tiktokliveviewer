@@ -47,14 +47,15 @@
     el("official").href=current.url;
     el("alternatives").hidden=false;
   }
-  function playbackState(key) {
+  function playbackState(key,reason) {
     const byName=current?.type==="tiktok";
     if (key==="error" || key==="ended") {
       const ended=key==="ended";
       el("stop").disabled=true;
       show(ended?"ended":"error",ended?"Uitzending afgelopen":"Geen beeld beschikbaar",
         ended?"De videobron heeft het afspelen beëindigd.":
-        "De videobron is verlopen, niet bereikbaar of niet geschikt voor deze browser.",true);
+        reason==="denied"?"De videoserver heeft de toegang geweigerd. De uitzending kan wel live zijn.":
+        "De videobron is verlopen, niet bereikbaar of niet geschikt voor deze browser.",reason!=="denied");
       status(ended?"Afgelopen":"Afspelen mislukt",ended?"idle":"error");
       if (ended || !byName) field("live-status",ended?"Afgelopen":"Onbekend");
       field("resolution",null);
@@ -126,31 +127,37 @@
     }
     const token=attempt, name=target.name;
     const abort=controller=new AbortController();
-    const timer=setTimeout(()=>abort.abort(),12000);
+    const timer=setTimeout(()=>abort.abort(),22000);
     details({name},"Controleren");
     status("LIVE zoeken","loading");
-    show("starting","LIVE zoeken","We controleren de openbare uitzending van @"+name+".");
+    show("starting","LIVE zoeken","Tik.Tools zoekt de openbare uitzending van @"+name+".");
     el("watch").disabled=true;
     try {
-      const room=directory.match(name) || await source.lookupTikTokLive(name,abort.signal);
+      const listing=directory.match(name);
+      // The listing can include a handle without current media URLs.
+      const room=listing?.sources.length ? listing : await source.lookupTikTokLive(name,abort.signal);
       if (token!==attempt) return;
       details(room,"LIVE");
       if (room.sources.length) playback.open(room.sources);
       else {
-        show("error","LIVE gevonden","Voor deze uitzending is geen openbare HLS- of DASH-link beschikbaar.",true);
+        show("error","LIVE gevonden","Voor deze uitzending is geen openbare videolink beschikbaar.",true);
         status("Geen videobron","error");
         el("stop").disabled=true;
         alternatives();
       }
     } catch (error) {
       if (token!==attempt) return;
-      const ended=error.code==="ended", limited=error.code==="restricted";
-      const label=ended?"Afgelopen":limited?"Beperkte toegang":"Onbekend";
+      const closed=["ended","offline","notfound"].includes(error.code);
+      const limited=error.code==="restricted";
+      const label=({ended:"Afgelopen",offline:"Offline",restricted:"Beperkte toegang"})[error.code] || "Onbekend";
+      const title=({ended:"Uitzending afgelopen",offline:"Momenteel offline",notfound:"Geen LIVE gevonden",
+        limit:"Opzoeklimiet bereikt",restricted:"Beperkte toegang",unavailable:"Stream nog niet beschikbaar",
+        timeout:"Zoeken duurde te lang",network:"Geen verbinding",denied:"Geen toegang",service:"Zoekdienst tijdelijk bezet"})[error.code] || "LIVE-status onbekend";
       field("live-status",label);
-      show(ended?"ended":"error",ended?"Uitzending afgelopen":limited?"Beperkte toegang":"LIVE-status onbekend",error.message,!limited);
-      status(ended || limited?label:"Controle mislukt",ended?"idle":"error");
+      show(closed?"ended":"error",title,error.message,!limited);
+      status(closed || limited ? title : "Controle mislukt",closed?"idle":"error");
       el("stop").disabled=true;
-      if (!limited && !ended) alternatives();
+      if (!limited && !closed) alternatives();
     } finally {
       clearTimeout(timer);
       if (token===attempt) {controller=null;el("watch").disabled=false;}
@@ -191,7 +198,9 @@
     el("channels").replaceChildren(...rows.map(row=>{
       const button=element("button","channel","");
       const person=element("span","person","");
-      person.append(element("strong","",row.displayName || row.name),element("span","","@"+row.name));
+      const subtitle=row.viewers==null ? "@"+row.name : count.format(row.viewers)+(row.viewers===1?" kijker":" kijkers");
+      person.append(element("strong","",row.displayName || row.name),element("span","",subtitle));
+      button.title="@"+row.name+(row.viewers==null?"":" · "+count.format(row.viewers)+" kijkers");
       button.type="button";
       button.append(element("span","initial",row.name[0].toUpperCase()),person);
       button.onclick=()=>{
