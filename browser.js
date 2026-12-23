@@ -3,6 +3,7 @@
   const el=id=>document.getElementById(id);
   const input=el("stream-url"), form=el("stream-form"), format=el("stream-format");
   const video=el("video"), screen=el("screen"), source=window.LiveSource;
+  const provider=el("provider"), embed=el("embed");
   const directory=source.directory(), recent=source.recentRooms();
   const local=["127.0.0.1","localhost"].includes(location.hostname);
   const time=new Intl.DateTimeFormat("nl-BE",{hour:"2-digit",minute:"2-digit",timeZone:"Europe/Brussels"});
@@ -40,8 +41,50 @@
     el("origin").hidden=!room?.source;
     text("origin",room?.source?"Gegevens van "+room.source:"");
   }
+  function updateProvider() {
+    text("provider-hint",provider.value==="tools" ? "Extra streamgegevens · Gratis opzoeklimiet" :
+      "Gratis · Experimentele TikTok-speler");
+  }
+  function dropFrame() {
+    embed.replaceChildren();
+    embed.hidden=true;
+    el("stage").classList.remove("embedded");
+    el("wave").hidden=false;
+    el("quality-wrap").hidden=false;
+    el("enlarge").hidden=true;
+    el("open-player").hidden=true;
+    el("open-player").removeAttribute("href");
+  }
+  function openMulti(target) {
+    const url=source.multiStreamUrl(target.name);
+    const frame=document.createElement("iframe");
+    frame.title="MultiStream voor @"+target.name;
+    frame.setAttribute("sandbox","allow-scripts allow-same-origin allow-presentation");
+    frame.setAttribute("allow","fullscreen; picture-in-picture");
+    frame.setAttribute("credentialless","");
+    frame.allowFullscreen=true;
+    frame.referrerPolicy="no-referrer";
+    frame.src=url;
+    el("placeholder").hidden=true;
+    el("wave").hidden=true;
+    el("stage").classList.add("embedded");
+    el("quality-wrap").hidden=true;
+    el("enlarge").hidden=!embed.requestFullscreen;
+    el("open-player").href=url;
+    el("open-player").hidden=false;
+    screen.dataset.state="frame";
+    status("MultiStream laden","loading");
+    frame.onload=()=>{
+      // A third-party document loading does not confirm LIVE or playback.
+      if (frame.parentNode===embed) status("MultiStream · @"+target.name);
+    };
+    embed.hidden=false;
+    embed.replaceChildren(frame);
+    screen.scrollIntoView({block:"nearest"});
+  }
   function alternatives() {
     if (current?.type!=="tiktok") return;
+    el("switch-player").hidden=current.provider!=="tools";
     text("options-name","@"+current.name);
     el("hondje").href="https://hondjewoef.com/live-connect/"+current.name;
     el("official").href=current.url;
@@ -61,7 +104,7 @@
       if (ended || !byName) field("live-status",ended?"Afgelopen":"Onbekend");
       field("resolution",null);
       playback.stop();
-      if (!ended) alternatives();
+      if (!ended && reason!=="denied") alternatives();
       return;
     }
     if (key==="loading") {
@@ -87,6 +130,7 @@
     controller?.abort();
     controller=null;
     current=null;
+    dropFrame();
     playback.stop();
     el("stop").disabled=true;
     el("alternatives").hidden=true;
@@ -117,7 +161,9 @@
       hint(error.message);
       return;
     }
-    if (target.name && current?.name?.toLowerCase()===target.name.toLowerCase() && !el("stop").disabled) {
+    target.provider=target.type==="tiktok"?provider.value:"direct";
+    if (target.name && current?.provider===target.provider && current.name?.toLowerCase()===target.name.toLowerCase() && !el("stop").disabled) {
+      if (!embed.hidden) screen.scrollIntoView({block:"nearest"});
       if (!video.hidden && video.paused) video.play().catch(()=>status("Druk op afspelen"));
       return;
     }
@@ -128,6 +174,10 @@
     if (target.type!=="tiktok") {
       details({displayName:"Directe video",byline:new URL(target.url).hostname},"Laden");
       playback.open([target]);
+      return;
+    }
+    if (target.provider==="multi") {
+      openMulti(target);
       return;
     }
     const token=attempt, name=target.name;
@@ -162,7 +212,7 @@
       show(closed?"ended":"error",title,error.message,!limited);
       status(closed || limited ? title : "Controle mislukt",closed?"idle":"error");
       el("stop").disabled=true;
-      if (!limited && !closed) alternatives();
+      if (!limited && !closed && error.code!=="denied") alternatives();
     } finally {
       clearTimeout(timer);
       if (token===attempt) {controller=null;el("watch").disabled=false;}
@@ -172,6 +222,20 @@
   form.addEventListener("submit",event=>{event.preventDefault(); void watch();});
   input.addEventListener("input",edit);
   format.addEventListener("change",()=>hint(""));
+  provider.addEventListener("change",updateProvider);
+  updateProvider();
+  el("switch-player").onclick=()=>{
+    if (!current?.name) return;
+    input.value="@"+current.name;
+    provider.value="multi";
+    updateProvider();
+    edit();
+    form.requestSubmit();
+  };
+  el("enlarge").onclick=async()=>{
+    try { await embed.requestFullscreen(); }
+    catch { status("Volledig scherm niet beschikbaar"); }
+  };
   el("stop").onclick=reset;
   el("again").onclick=()=>form.requestSubmit();
   el("clear").onclick=()=>{input.value=""; edit(); input.focus();};

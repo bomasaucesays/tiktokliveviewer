@@ -172,3 +172,57 @@ test("Een door de aanbieder opgegeven wachttijd geldt ook bij een andere naam",a
   await assert.rejects(cached.get("demo"),{code:"limit"});
   assert.equal(calls,2);
 });
+
+test("MultiStream ontvangt alleen de openbare naam uit een TikTok-link",()=>{
+  const {multiStreamUrl}=require("./public-live.js");
+  const creator=classifySource("https://www.tiktok.com/@demo.name/live?param=extra");
+  assert.equal(multiStreamUrl(creator.name),"https://multistream.cc/tt:demo.name");
+  for (const bad of ["","..","user/x","@demo","demo?x","one:two","https://example.com","name."]) {
+    assert.throws(()=>multiStreamUrl(bad),{code:"invalid"});
+  }
+});
+
+test("De standaardspeler doet geen Tik.Tools-naamopzoeking en Stop sluit het externe frame",async()=>{
+  const fs=require("node:fs"),vm=require("node:vm");
+  const html=fs.readFileSync(require.resolve("./index.html"),"utf8");
+  const script=fs.readFileSync(require.resolve("./browser.js"),"utf8");
+  class Node {
+    constructor(){this.dataset={}; this.classList={toggle(){},add(){},remove(){}};this.events={};this.children=[];this.value="";}
+    addEventListener(name,fn){this.events[name]=fn;}
+    replaceChildren(...nodes){this.children=nodes;for(const node of nodes)node.parentNode=this;}
+    removeAttribute(k){delete this[k];}
+    setAttribute(k,v){this[k]=v;}
+    requestSubmit(){this.events.submit({preventDefault(){}});}
+    scrollIntoView(){}
+  }
+  const dom=Object.fromEntries(Array.from(html.matchAll(/\bid="([^"]+)"/g),v=>[v[1],new Node()]));
+  dom.provider.value=html.match(/<option value="([^"]+)" selected>/)[1];
+  const document={hidden:true,addEventListener(){},createElement:()=>new Node(),getElementById:id=>dom[id]};
+  let queries=0,direct=[];
+  const LiveSource={...require("./public-live.js"),directory:()=>({match:()=>null}),
+    recentRooms:()=>({get:async()=>{queries++;throw Object.assign(new Error("Limit"),{code:"limit"});},prune(){}})};
+  const window={LiveSource,addEventListener(){},createPlayback:()=>({stop(){},open(list){direct=list;}})};
+  vm.runInNewContext(script,{window,document,location:{hostname:"example.org"},URL,AbortController,setTimeout,clearTimeout,setInterval(){}});
+  function submit(value){dom["stream-url"].value=value;dom["stream-form"].requestSubmit();}
+  submit("@demo");
+  const frame=dom.embed.children[0];
+  assert.equal(frame.src,"https://multistream.cc/tt:demo");
+  assert.equal(frame.referrerPolicy,"no-referrer");
+  assert.equal(frame.sandbox.includes("allow-top-navigation"),false);
+  submit("https://www.tiktok.com/@demo/live");
+  assert.equal(dom.embed.children[0],frame);
+  assert.equal(queries,0);
+  dom.stop.onclick();
+  assert.equal(dom.embed.children.length,0);
+  submit("https://media.example/video.mp4");
+  assert.equal(direct[0].type,"file");
+  assert.equal(queries,0);
+  dom.provider.value="tools";
+  submit("demo");
+  await new Promise(resolve=>setImmediate(resolve));
+  assert.equal(queries,1);
+  assert.equal(dom["switch-player"].hidden,false);
+  dom["switch-player"].onclick();
+  assert.equal(dom.embed.children[0].src,frame.src);
+  assert.equal(queries,1);
+});

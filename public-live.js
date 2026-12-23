@@ -247,6 +247,12 @@ function directory(request=fetch,now=Date.now) {
   return {load,match:name=>now()<expires?rows.find(row=>row.name.toLowerCase()===name.toLowerCase()):undefined,
     get fresh(){return now()<expires;}};
 }
-const LiveSource={classifySource,parseRoom,variants,lookupTikTokLive,parseTicker,directory,recentRooms};
+// Only allow MultiStream's public TikTok sharing route. Never load a supplied
+// URL directly into the frame or forward parameters from the pasted link.
+function multiStreamUrl(name) {
+  if (!validHandle(name)) throw new LiveError("invalid","Ongeldige gebruikersnaam.");
+  return "https://multistream.cc/tt:"+encodeURIComponent(name);
+}
+const LiveSource={multiStreamUrl,classifySource,parseRoom,variants,lookupTikTokLive,parseTicker,directory,recentRooms};
 if (typeof module!=="undefined") module.exports=LiveSource;
 if (typeof window!=="undefined") window.LiveSource=LiveSource;

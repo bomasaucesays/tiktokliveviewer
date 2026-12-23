@@ -7,13 +7,13 @@
   <meta name="referrer" content="no-referrer">
   <title>Livekamer — TikTok LIVE kijken</title>
   <link rel="stylesheet" href="styles.css">
-  <link rel="stylesheet" href="browser.css?v=8">
+  <link rel="stylesheet" href="browser.css?v=9">
   <script defer src="https://cdn.jsdelivr.net/npm/hls.js@1.5.18/dist/hls.min.js" crossorigin="anonymous"></script>
   <script defer src="https://cdn.jsdelivr.net/npm/dashjs@4.7.4/dist/dash.all.min.js" crossorigin="anonymous"></script>
   <script defer src="https://cdn.jsdelivr.net/npm/mpegts.js@1.8.2/dist/mpegts.min.js" crossorigin="anonymous"></script>
-  <script defer src="public-live.js?v=8"></script>
-  <script defer src="playback.js?v=8"></script>
-  <script defer src="browser.js?v=8"></script>
+  <script defer src="public-live.js?v=9"></script>
+  <script defer src="playback.js?v=9"></script>
+  <script defer src="browser.js?v=9"></script>
 </head>
 <body>
   <header class="topbar">
@@ -24,7 +24,7 @@
     </nav>
   </header>
   <main>
-    <div class="intro"><h1>TikTok <span>LIVE</span> kijken</h1><p>Zoek via Tik.Tools een openbare uitzending met een gebruikersnaam of TikTok-link.</p></div>
+    <div class="intro"><h1>TikTok <span>LIVE</span> kijken</h1><p>Vul een gebruikersnaam of TikTok-link in om een openbare LIVE te bekijken.</p></div>
     <form id="stream-form" autocomplete="off">
       <div class="form-row">
         <div class="input-wrap">
@@ -39,11 +39,20 @@
         <label for="stream-format">Videoformaat</label>
         <select id="stream-format"><option value="auto">Automatisch</option><option value="hls">HLS / M3U8</option><option value="dash">DASH / MPD</option><option value="flv">FLV</option><option value="file">MP4 / WebM</option></select>
       </div>
+      <div class="provider-row">
+        <label for="provider">Speler</label>
+        <select id="provider" aria-describedby="provider-hint">
+          <option value="multi" selected>MultiStream</option>
+          <option value="tools">Tik.Tools</option>
+        </select>
+        <span id="provider-hint">Gratis · Experimentele TikTok-speler</span>
+      </div>
       <p id="input-message" role="alert" hidden></p>
     </form>
-    <div class="layout">
+    <div class="layout" id="stage">
       <section class="player-panel" aria-label="Videospeler">
         <div class="player-screen" id="screen">
+          <div id="embed" hidden></div>
           <canvas id="wave" aria-hidden="true"></canvas>
           <video id="video" playsinline controls muted crossorigin="anonymous" hidden></video>
           <div class="placeholder" id="placeholder">
@@ -56,7 +65,9 @@
         <div class="player-footer">
           <div role="status" id="state">Geen actieve stream</div>
           <div class="control-group">
-            <label class="quality"><i aria-hidden="true"></i><select id="quality" aria-label="Streamkwaliteit" disabled><option>Automatisch</option></select></label>
+            <a id="open-player" rel="noopener noreferrer" hidden>Open apart ↗</a>
+            <button type="button" class="secondary" id="enlarge" hidden>Volledig scherm</button>
+            <label class="quality" id="quality-wrap"><i aria-hidden="true"></i><select id="quality" aria-label="Streamkwaliteit" disabled><option>Automatisch</option></select></label>
             <button id="stop" type="button" disabled><i aria-hidden="true"></i>Stop</button>
           </div>
         </div>
@@ -80,7 +91,8 @@
     </div>
     <section id="alternatives" hidden>
       <p>Andere kijkopties voor <strong id="options-name"></strong></p>
-      <div><a id="hondje" target="_blank" rel="noopener noreferrer">Hondje Woef ↗</a>
+      <div><button id="switch-player" type="button" class="secondary" hidden>Via MultiStream kijken</button>
+      <a id="hondje" target="_blank" rel="noopener noreferrer">Hondje Woef ↗</a>
       <a id="official" target="_blank" rel="noopener noreferrer">TikTok ↗</a></div>
     </section>
     <section id="selection" aria-labelledby="live-heading" hidden>
@@ -93,13 +105,14 @@
     <button class="icon-button" id="close" aria-label="Sluiten" type="button">×</button>
     <h2 id="help-title">Hoe werkt Livekamer?</h2>
     <h3>Een LIVE zoeken</h3>
-    <p>Vul een naam, @naam of volledige TikTok-profiel- of LIVE-link in. Klik op <b>LIVE bekijken</b>. Als er een openbare videobron beschikbaar is, start de video met het geluid uit.</p>
-    <h3>Beeldkwaliteit</h3>
-    <p>Kies een beschikbare kwaliteit onder de speler. Bij één kwaliteit blijft de keuzelijst vergrendeld. De resolutie geeft het getoonde beeld weer.</p>
+    <p>Vul een naam, @naam of volledige TikTok-profiel- of LIVE-link in. Klik op <b>LIVE bekijken</b>. MultiStream opent in de speler. Klik zo nodig op <b>Enter</b> of op afspelen. Met <b>Stop</b> sluit je de hele speler.</p>
+    <h3>Welke speler?</h3>
+    <p>MultiStream zoekt de maker zelf op en heeft geen Tik.Tools-opzoeking nodig. De TikTok-ondersteuning is experimenteel. MultiStream kan het aantal nieuwe zoekopdrachten beperken. De status van de uitzending zie je in de speler.</p>
+    <p>Kies voor instelbare beeldkwaliteit en extra streamgegevens <b>Tik.Tools</b> en klik op <b>LIVE bekijken</b>. Deze optie heeft een eigen gratis opzoeklimiet. Een directe videolink speelt altijd in Livekamer.</p>
     <h3>Wat kan ik bekijken?</h3>
-    <p>Alleen openbare streams. Een LIVE kan intussen afgelopen zijn. Tik.Tools beperkt het aantal gratis aanvragen per IP-adres. Je kunt ook een directe HLS-, FLV-, DASH- of MP4-link plakken als de bron weergave in je browser toestaat.</p>
+    <p>Alleen openbare streams. Beschikbaarheid en kijktijd hangen af van de aanbieder en de uitzending. Je kunt ook een directe HLS-, FLV-, DASH- of MP4-link plakken als de bron weergave in je browser toestaat.</p>
     <h3>Privacy en bronnen</h3>
-    <p>Bij een zoekopdracht ontvangt Tik.Tools de gebruikersnaam van de maker. Je TikTok-login en de overige delen van een geplakte profiellink blijven buiten de aanvraag. Video speelt rechtstreeks vanaf de videobron. De pagina kan een videolink twee minuten hergebruiken in dit tabblad. De videobron kan je verbinding registreren. Volledige anonimiteit is niet gegarandeerd.</p>
+    <p>De gekozen speler ontvangt de gebruikersnaam van de maker. De internationale lijst komt apart van Tik.Tools. Je TikTok-login en de overige delen van een geplakte profiellink blijven buiten de aanvraag. Bij Tik.Tools kan Livekamer de link twee minuten in dit tabblad hergebruiken. MultiStream heeft een eigen interface en kan kanaalvoorkeuren opslaan. Aanbieders kunnen je verbinding registreren. Volledige anonimiteit is niet gegarandeerd.</p>
     <p>Externe links openen andere websites die je bestaande aanmelding kunnen gebruiken.</p>
   </dialog>
 </body>
