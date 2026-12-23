@@ -16,6 +16,105 @@
   <script defer src="browser.js?v=12"></script>
 </head>
 <body>
+  <style>
+    #live-alerts{position:sticky;top:0;z-index:20;background:#141829;color:#e9ecff;border-bottom:1px solid #343953;font:500 14px/1.45 system-ui;padding:9px 4%;display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:8px 16px}
+    #live-alerts[hidden],#live-alerts [hidden]{display:none!important}
+    #live-alerts button{font:inherit;color:inherit;cursor:pointer;background:transparent;border:0;text-decoration:underline;padding:4px}
+    #live-alerts .onair{display:inline-block;background:#50efd0;color:#092322;border-radius:20px;text-decoration:none;padding:7px 14px;font-weight:700;overflow-wrap:anywhere}
+    #alert-list{display:contents}
+    #alert-info{color:#c6cbe2;font-size:12px}
+  </style>
+  <aside id="live-alerts" hidden aria-label="LIVE-meldingen">
+    <div id="alert-list" aria-live="polite"></div>
+    <span id="alert-info" role="status"></span>
+    <button id="alert-save" type="button">Onthoud op dit apparaat</button>
+    <button id="alert-stop" type="button">Meldingen uit</button>
+  </aside>
+  <script>
+  window.addEventListener("DOMContentLoaded", () => {
+    const key="livekamer.alerts.v1", by=id=>document.getElementById(id);
+    const bar=by("live-alerts"),list=by("alert-list"),info=by("alert-info"),save=by("alert-save");
+    let saved="";
+    try {saved=localStorage.getItem(key)||"";} catch {}
+    const fromLink=location.hash.startsWith("#meldingen/"), raw=fromLink?location.hash.slice(11):saved;
+    if(!/^[a-z0-9._]{1,24},[a-z0-9._]{1,24}$/i.test(raw))return;
+    const names=[...new Set(raw.toLowerCase().split(","))];
+    if(names.length!==2||names.some(n=>n.includes("..")||n.endsWith(".")))return;
+    const period=300000, cacheKey=key+"."+raw;
+    let active=true,busy=false,next=0,controller,timer;
+    bar.hidden=false;
+    save.hidden=saved===raw;
+    save.onclick=()=>{
+      try {localStorage.setItem(key,raw);save.hidden=true;}
+      catch {save.textContent="Opslaan geblokkeerd";}
+    };
+    by("alert-stop").onclick=()=>{
+      active=false;clearTimeout(timer);controller?.abort();bar.hidden=true;
+      try {localStorage.removeItem(key);localStorage.removeItem(cacheKey);} catch {}
+      if(fromLink)history.replaceState(null,"",location.pathname+location.search);
+    };
+    function render(data){
+      list.replaceChildren();
+      for(const name of names.filter(n=>data.live.includes(n))){
+        const button=document.createElement("button");
+        button.className="onair";button.type="button";
+        button.textContent="● @"+name+" is LIVE · Kijk nu";
+        button.onclick=()=>{
+          const input=by("stream-url");
+          input.value="@"+name;input.dispatchEvent(new Event("input",{bubbles:true}));
+          by("stream-form").requestSubmit();
+          by("stage").scrollIntoView({block:"center"});
+        };
+        list.append(button);
+      }
+      const time=new Date(data.at).toLocaleTimeString("nl-BE",{hour:"2-digit",minute:"2-digit"});
+      const state=data.limit?"Opzoeklimiet bereikt":data.failed?"Status deels of volledig onbekend":data.live.length?"Gecontroleerd":"Geen LIVE bevestigd";
+      info.textContent=state+" · "+time+" · Tik.Tools"+(data.limit?" · controle gepauzeerd":" · elke 5 min");
+      info.title=names.map(n=>"@"+n).join(" en ")+" · De controles kunnen meetellen voor je gratis limiet.";
+    }
+    function schedule(){
+      clearTimeout(timer);
+      if(active&&!document.hidden)timer=setTimeout(refresh,Math.max(500,next-Date.now()+100));
+    }
+    async function refresh(){
+      if(!active||busy||document.hidden)return;
+      if(Date.now()<next){schedule();return;}
+      try{
+        const data=JSON.parse(localStorage.getItem(cacheKey));
+        if(data&&Array.isArray(data.live)&&data.at<=Date.now()&&data.until>Date.now()&&data.until-data.at<=86400000){
+          next=data.until;if(Date.now()-data.at>=period)data.live=[];
+          render(data);schedule();return;
+        }
+      }catch{}
+      busy=true;list.replaceChildren();info.textContent="LIVE-status controleren via Tik.Tools…";
+      const data={at:Date.now(),live:[],failed:false,limit:false};
+      let wait=period;
+      for(const name of names){
+        if(!active||document.hidden){data.failed=true;break;}
+        controller=new AbortController();
+        const abort=setTimeout(()=>controller.abort(),10000);
+        try{
+          const room=await window.LiveSource.lookupTikTokLive(name,controller.signal);
+          if(room.name.toLowerCase()===name)data.live.push(name);
+        }catch(e){
+          if(e.code==="limit"){
+            data.limit=true;data.live=[];wait=Math.max(1800000,(e.retryAfter||0)*1000);break;
+          }
+          if(!["offline","ended","notfound"].includes(e.code))data.failed=true;
+        }finally{clearTimeout(abort);}
+      }
+      busy=false;
+      if(!active)return;
+      next=data.until=data.at+wait;
+      try{localStorage.setItem(cacheKey,JSON.stringify(data));}catch{}
+      render(data);schedule();
+    }
+    document.addEventListener("visibilitychange",async()=>{if(!document.hidden)await refresh();else clearTimeout(timer);});
+    window.addEventListener("pageshow",refresh);
+    refresh();
+  });
+  </script>
+
   <header class="topbar">
     <a class="brand" href="./"><span class="brand-mark" aria-hidden="true"><span></span></span>Livekamer</a>
     <nav aria-label="Meer informatie">
