@@ -22,7 +22,7 @@
     #live-alerts button{font:inherit;color:inherit;cursor:pointer;background:transparent;border:0;text-decoration:underline;padding:4px}
     #live-alerts .onair{display:inline-block;background:#50efd0;color:#092322;border-radius:20px;text-decoration:none;padding:7px 14px;font-weight:700;overflow-wrap:anywhere}
     #alert-list{display:contents}
-    #alert-list a,#watch-guide summary{color:#65f0d7;cursor:pointer;font-weight:600;overflow-wrap:anywhere}
+    #live-alerts #alert-list button:not(.onair),#watch-guide summary{color:#65f0d7;cursor:pointer;font-weight:600;overflow-wrap:anywhere}
     #alert-info{color:#c6cbe2;font-size:12px}
     #watch-guide[open]{flex-basis:100%;margin:auto;max-width:780px}
     #watch-guide ol{padding-left:22px;line-height:1.55}
@@ -37,12 +37,12 @@
     <details id="watch-guide">
       <summary>LIVE-meldingen instellen</summary>
       <ol>
-        <li>Open deze persoonlijke link op je computer in Brave, Chrome of Edge en log daar in op TikTok.</li>
+        <li>Gebruik een apart browserprofiel in Brave, Chrome of Edge zonder TikTok-login als je geen profielbezoeken aan je account wilt koppelen. Afgeschermde LIVE’s kunnen dan ontbreken.</li>
         <li>Download en pak de ZIP uit. Bewaar de map. De twee profielnamen staan in je eigen download.</li>
         <li>Ga naar <code>brave://extensions</code>, <code>chrome://extensions</code> of <code>edge://extensions</code>. Schakel de ontwikkelaarsmodus in en kies <b>Uitgepakte extensie laden</b>. Selecteer de map met manifest.json.</li>
         <li>Vernieuw Livekamer en kies <b>Controle starten</b>. Laat de browser en twee controletabbladen open. Sta systeemmeldingen toe.</li>
       </ol>
-      <p>De uitbreiding controleert elke vijf minuten de LIVE-badge op beide profielen. TikTok kan je profielbezoek tonen. Bij het starten van je browser hervat de controle. Stoppen kan hierboven. Zonder badge blijft de status onbevestigd. Korte LIVE’s kunnen tussen controles vallen.</p>
+      <p>De uitbreiding controleert elke vijf minuten de LIVE-badge op beide profielen. Als je ingelogd bent, kan TikTok je profielbezoek tonen. Een melding opent alleen Livekamer. Bij het starten van je browser hervat de controle. Stoppen kan hierboven. Zonder badge blijft de status onbevestigd. Korte LIVE’s kunnen tussen controles vallen.</p>
       <button id="download-watch" type="button">Uitbreiding downloaden (.zip)</button>
     </details>
     <button id="alert-save" type="button">Onthoud op dit apparaat</button>
@@ -84,10 +84,10 @@
       </div>
       <div style="display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:10px;font-size:.88rem">
         <span>Extern kijken</span>
-        <button type="button" class="secondary" id="open-tiktok">TikTok LIVE ↗</button>
+        <button type="button" class="secondary" id="open-tiktok">Via TikTok (mogelijk zichtbaar) ↗</button>
         <button type="button" class="secondary" id="open-exporter">TikExporter ↗</button>
         <button type="button" class="secondary" id="copy-handle">Naam kopiëren en TokGhost openen ↗</button>
-        <span role="status" id="viewer-feedback" style="flex-basis:100%;color:var(--muted)">Bij publieksbeheer kies je TikTok LIVE met je eigen account. Plak bij TokGhost de gekopieerde naam.</span>
+        <span role="status" id="viewer-feedback" style="flex-basis:100%;color:var(--muted)">De ingebouwde spelers vragen geen TikTok-login. Anonimiteit is niet gegarandeerd. Bij publieksbeheer kan inloggen vereist zijn.</span>
         <a id="ghost-manual" href="https://tokghost.com/tiktok-live-viewer/" target="_blank" rel="noopener noreferrer" hidden>TokGhost openen ↗</a>
       </div>
       <script>
@@ -113,9 +113,17 @@
         input.addEventListener("input", resetNote);
         by("clear").addEventListener("click", resetNote);
         by("paste").addEventListener("click", resetNote);
+        function askTikTok(name){
+          if(!name||!/^[a-z0-9._]{1,24}$/i.test(name))return;
+          if(!window.confirm("Op TikTok kan @"+name+" je gebruikersnaam als kijker zien als je ingelogd bent. Toch openen?")) return;
+          window.open("https://www.tiktok.com/@"+encodeURIComponent(name)+"/live","_blank","noopener,noreferrer");
+        }
+        document.addEventListener("DOMContentLoaded",()=>{
+          by("official").onclick=()=>askTikTok(by("options-name").textContent.replace(/^@/,""));
+        });
         by("open-tiktok").onclick=()=>{
           const name=handle();
-          if(name)window.open("https://www.tiktok.com/@"+encodeURIComponent(name)+"/live","_blank","noopener,noreferrer");
+          askTikTok(name);
         };
         by("open-exporter").onclick = () => {
           const name = handle();
@@ -195,7 +203,7 @@
       <div><button type="button" class="secondary" id="switch-woef">Via Hondje Woef kijken</button>
       <button id="switch-player" type="button" class="secondary" hidden>Via MultiStream kijken</button>
       <a id="hondje" target="_blank" rel="noopener noreferrer">Hondje Woef ↗</a>
-      <a id="official" target="_blank" rel="noopener noreferrer">TikTok ↗</a></div>
+      <button id="official" type="button" class="secondary">Via TikTok (mogelijk zichtbaar) ↗</button></div>
     </section>
     <section id="selection" aria-labelledby="live-heading" hidden>
       <div class="list-header"><h2 id="live-heading">Nu live</h2><span>Internationale selectie van Tik.Tools</span></div>
@@ -222,6 +230,6 @@
     <p>De gekozen speler ontvangt de gebruikersnaam van de maker. De internationale lijst komt apart van Tik.Tools. Bij een rechtstreekse MultiStream-link blijft deze lijst uitgeschakeld. Je TikTok-login en de overige delen van een geplakte profiellink blijven buiten de aanvraag. Bij Tik.Tools kan Livekamer de link twee minuten in dit tabblad hergebruiken. MultiStream heeft een eigen interface en kan kanaalvoorkeuren opslaan. Aanbieders kunnen je verbinding registreren. Volledige anonimiteit is niet gegarandeerd.</p>
     <p>Externe links openen andere websites die je bestaande aanmelding kunnen gebruiken.</p>
   </dialog>
-  <script src="live-alerts.js?v=1"></script>
+  <script src="live-alerts.js?v=2"></script>
 </body>
 </html>
