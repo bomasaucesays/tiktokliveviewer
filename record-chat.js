@@ -84,42 +84,127 @@
   });
   const tab = get("chat-tab"), panel = get("live-chat"), box = get("chat-body");
   const aside = tab.closest("aside");
-  let channel = "", selected = false;
-  function renderChat() {
+  const head = get("chat-name"), footer = panel.querySelector("small");
+  const refresh = document.createElement("button"), noteChat = document.createElement("span");
+  refresh.type="button";
+  refresh.textContent="Chat herladen";
+  refresh.style.cssText="color:var(--aqua);padding:5px 0;font-weight:600;white-space:nowrap";
+  footer.style.cssText="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap";
+  footer.replaceChildren(noteChat,refresh);
+  let channel="", selected=false, frame=null, last=0, manualAt=0, pending=false, retry=0;
+  let wake, slow, cooldown, hiddenAt=0, interrupted=false;
+  function clearFrame(){
+    clearTimeout(wake);
+    clearTimeout(slow);
+    clearTimeout(cooldown);
+    frame?.remove();
+    frame=null;
+    pending=false;
+  }
+  function availability(){
+    const remaining=Math.max(0,manualAt+60000-Date.now());
+    refresh.disabled=!channel || !navigator.onLine || remaining>0;
+    refresh.textContent=remaining>0 && channel ? "Herladen ("+Math.ceil(remaining/1000)+" s)" : "Chat herladen";
+    clearTimeout(cooldown);
+    if(remaining>0 && channel) cooldown=setTimeout(availability,1000);
+  }
+  function connect(){
+    pending=true;
+    clearTimeout(wake);
+    if(!channel || !selected || document.hidden) return;
+    if(!navigator.onLine){ noteChat.textContent="Offline · wachten op verbinding"; return; }
+    const wait=last+30000-Date.now();
+    if(wait>0){
+      noteChat.textContent="Opnieuw verbinden…";
+      wake=setTimeout(connect,wait+10);
+      return;
+    }
+    clearFrame();
+    last=Date.now();
+    availability();
+    noteChat.textContent="Chat laden…";
+    const next = document.createElement("iframe");
+    frame=next;
+    next.title="Livechat "+channel;
+    next.referrerPolicy="no-referrer";
+    next.setAttribute("sandbox","allow-scripts allow-same-origin");
+    next.onload=()=>{
+      if(frame!==next) return;
+      clearTimeout(slow);
+      if(!pending && navigator.onLine) noteChat.textContent="Colin Horn · Alleen lezen";
+    };
+    next.onerror=()=>{ if(frame===next) failed(); };
+    function failed(){
+      clearTimeout(slow);
+      if(retry++===0) connect();
+      else noteChat.textContent="Chat niet geladen";
+    }
+    slow=setTimeout(failed,25000);
+    next.src="https://chatoverlay.colinhorn.co.uk/?tiktok="+encodeURIComponent(channel.slice(1))+"&badges=true&monochrome=false";
+    box.replaceChildren(next);
+  }
+  function renderChat(){
     aside.classList.toggle("chat-open",selected);
     tab.setAttribute("aria-pressed",String(selected));
-    panel.hidden = !selected;
-    box.replaceChildren();
-    get("chat-name").textContent = channel || "Livechat";
-    if (!selected) return;
-    if (!channel) { box.textContent = "Start een TikTok LIVE met een gebruikersnaam om de chat te bekijken."; return; }
-    const frame = document.createElement("iframe");
-    frame.title = "Livechat " + channel;
-    frame.referrerPolicy = "no-referrer";
-    frame.setAttribute("sandbox","allow-scripts allow-same-origin");
-    frame.src = "https://chatoverlay.colinhorn.co.uk/?tiktok=" + encodeURIComponent(channel.slice(1)) + "&badges=true&monochrome=false";
-    box.append(frame);
+    panel.hidden=!selected;
+    head.textContent=channel || "Livechat";
+    refresh.hidden=!channel;
+    if(!channel){
+      clearFrame();
+      box.textContent="Start een TikTok LIVE met een gebruikersnaam om de chat te bekijken.";
+      noteChat.textContent="Alleen lezen";
+    } else if(selected && (!frame || pending)) connect();
   }
-  tab.onclick = () => { if (!selected) { selected = true; renderChat(); } };
-  for (const id of ["live-tab","fav-tab"]) get(id).addEventListener("click", () => {
-    selected = false;
+  refresh.onclick=()=>{manualAt=Date.now();availability();retry=0;connect();};
+  tab.onclick=()=>{selected=true;renderChat();};
+  // Keep the existing connection while browsing channels.
+  for(const id of ["live-tab","fav-tab"]) get(id).addEventListener("click",()=>{
+    selected=false;
     renderChat();
   });
-  video.addEventListener("playing", () => {
+  window.addEventListener("offline",()=>{
+    if(!channel) return;
+    pending=true;
+    noteChat.textContent="Offline · wachten op verbinding";
+    availability();
+  });
+  window.addEventListener("online",()=>{
+    if(channel && pending){retry=0;connect();}
+  });
+  document.addEventListener("visibilitychange",()=>{
+    if(document.hidden){hiddenAt=Date.now();return;}
+    if(channel && (pending || (hiddenAt && Date.now()-hiddenAt>300000))) connect();
+    hiddenAt=0;
+  });
+  document.addEventListener("freeze",()=>{interrupted=true;});
+  document.addEventListener("resume",()=>{
+    if(interrupted && channel) connect();
+    interrupted=false;
+  });
+  video.addEventListener("playing",()=>{
     enable();
-    const name = get("name").textContent;
-    if (/^@[a-z0-9._]+$/i.test(name) && name !== channel) {
-      channel = name;
-      selected = true;
+    const name=get("name").textContent;
+    if(/^@[a-z0-9._]+$/i.test(name) && name!==channel){
+      clearFrame();
+      channel=name;
+      manualAt=last=retry=0;
+      selected=true;
       renderChat();
     }
   });
-  function closeStream() {
+  function closeStream(){
     finish();
-    channel = "";
+    channel="";
     renderChat();
   }
-  for (const event of ["emptied","ended"]) video.addEventListener(event,closeStream);
+  video.addEventListener("ended",closeStream);
+  video.addEventListener("emptied",()=>{
+    finish();
+    if(get("stop").disabled || get("details").hidden || get("name").textContent!==channel) closeStream();
+  });
+  new MutationObserver(()=>{
+    if(get("details").hidden && channel) closeStream();
+  }).observe(get("details"),{attributes:true,attributeFilter:["hidden"]});
   for (const event of ["pause","loadeddata","canplay"]) video.addEventListener(event,enable);
   get("stop").addEventListener("click",closeStream,true);
   new MutationObserver(() => { if (get("stop").disabled) closeStream(); else enable(); })
