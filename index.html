@@ -7,13 +7,13 @@
   <meta name="referrer" content="no-referrer">
   <title>Livekamer — TikTok LIVE kijken</title>
   <link rel="stylesheet" href="styles.css">
-  <link rel="stylesheet" href="browser.css?v=11">
+  <link rel="stylesheet" href="browser.css?v=12">
   <script defer src="https://cdn.jsdelivr.net/npm/hls.js@1.5.18/dist/hls.min.js" crossorigin="anonymous"></script>
   <script defer src="https://cdn.jsdelivr.net/npm/dashjs@4.7.4/dist/dash.all.min.js" crossorigin="anonymous"></script>
   <script defer src="https://cdn.jsdelivr.net/npm/mpegts.js@1.8.2/dist/mpegts.min.js" crossorigin="anonymous"></script>
-  <script defer src="public-live.js?v=11"></script>
-  <script defer src="playback.js?v=11"></script>
-  <script defer src="browser.js?v=11"></script>
+  <script defer src="public-live.js?v=12"></script>
+  <script defer src="playback.js?v=12"></script>
+  <script defer src="browser.js?v=12"></script>
 </head>
 <body>
   <header class="topbar">
@@ -43,6 +43,7 @@
         <label for="provider">Speler</label>
         <select id="provider" aria-describedby="provider-hint">
           <option value="auto" selected>Automatisch</option>
+          <option value="woef">Hondje Woef</option>
           <option value="multi">MultiStream</option>
           <option value="tools">Tik.Tools</option>
         </select>
@@ -116,6 +117,7 @@
     <h3>Een LIVE zoeken</h3>
     <p>Vul een naam, @naam of volledige TikTok-profiel- of LIVE-link in. Klik op <b>LIVE bekijken</b>. Zonder opgeslagen voorkeur opent MultiStream. Klik zo nodig op <b>Enter</b> of op afspelen. Met <b>Stop</b> sluit je de hele speler.</p>
     <h3>Welke speler?</h3>
+    <p>Met <b>Hondje Woef</b> open je de LIVE en bijbehorende chat van de maker. Deze dienst kan sessies en kijkersactiviteit bijhouden. Blijft de speler leeg? Kies <b>Open apart</b> om in dit tabblad naar de dienst te gaan.</p>
     <p>MultiStream zoekt de maker zelf op en heeft geen Tik.Tools-opzoeking nodig. De TikTok-ondersteuning is experimenteel. MultiStream kan het aantal nieuwe zoekopdrachten beperken. De status van de uitzending zie je in de speler.</p>
     <p>Bij <b>MultiStream</b> blijft de keuze voor deze speler gelden, ook voor profielen met een opgeslagen voorkeur. Met <b>Opnieuw laden</b> probeer je het opnieuw. In de stand <b>Automatisch</b> kun je ook kiezen voor <b>Geen beeld? Probeer Tik.Tools</b>. Zodra het beeld speelt, kun je boven de video op <b>Onthoud Tik.Tools voor dit profiel</b> klikken. Bij <b>Automatisch</b> opent dit profiel dan meteen met Tik.Tools.</p>
     <p>Kies voor instelbare beeldkwaliteit en extra streamgegevens <b>Tik.Tools</b> en klik op <b>LIVE bekijken</b>. Deze optie heeft een eigen gratis opzoeklimiet. Een directe videolink speelt altijd in Livekamer.</p>

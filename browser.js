@@ -42,12 +42,12 @@
     text("origin",room?.source?"Gegevens van "+room.source:"");
   }
   // A URL fragment can prefill one public handle, never submit it or save it.
-  const link=/^#(multi|tools)\/@([a-z0-9._]{1,24})$/i.exec(location.hash || "");
+  const link=/^#(multi|tools|woef)\/@([a-z0-9._]{1,24})$/i.exec(location.hash || "");
   const handle=link && !link[2].includes("..") && !link[2].endsWith(".") ? link[2].toLowerCase() : "";
-  const multiLink=!!handle && link[1].toLowerCase()==="multi";
-  let suggested=multiLink?"":handle;
+  const externalLink=!!handle && link[1].toLowerCase()!=="tools";
+  let suggested=externalLink?"":handle;
   if (handle) input.value="@"+handle;
-  if (multiLink) provider.value="multi";
+  if (externalLink) provider.value=link[1].toLowerCase();
   const remember=el("remember-tools");
   const preferenceKey=name=>"livekamer.tools.v1."+name.toLowerCase();
   function stored(name) {
@@ -65,13 +65,13 @@
   function updateProvider() {
     const name=inputName(), saved=stored(name);
     const playing=current?.provider==="tools" && current.played && current.name.toLowerCase()===name;
-    remember.hidden=(multiLink && provider.value==="multi") || (!saved && !playing);
+    remember.hidden=provider.value==="woef" || (externalLink && provider.value==="multi") || (!saved && !playing);
     remember.textContent=saved?"Voorkeur wissen":"Onthoud Tik.Tools voor dit profiel";
     remember.title=saved?"Voorkeur voor @"+name+" uit deze browser verwijderen":
       "Tik.Tools voor @"+name+" in deze browser onthouden";
     const tools=playerFor(name)==="tools";
     const tag=provider.value==="auto" && saved ? "Opgeslagen · " : "";
-    text("provider-hint",tools ? tag+"Tik.Tools · Gratis opzoeklimiet" :
+    text("provider-hint",provider.value==="woef" ? "LIVE en chat · Hondje Woef kan sessies bijhouden" : tools ? tag+"Tik.Tools · Gratis opzoeklimiet" :
       provider.value==="multi" ? "Alleen MultiStream · Geen Tik.Tools-opzoeking" : "MultiStream · Gratis");
   }
   remember.onclick=()=>{
@@ -105,10 +105,12 @@
     el("open-player").hidden=true;
     el("open-player").removeAttribute("href");
   }
-  function openMulti(target) {
-    const url=source.multiStreamUrl(target.name);
+  function openExternal(target) {
+    const woef=target.provider==="woef";
+    const label=woef?"Hondje Woef":"MultiStream";
+    const url=woef?"https://hondjewoef.com/live-connect/"+encodeURIComponent(target.name):source.multiStreamUrl(target.name);
     const frame=document.createElement("iframe");
-    frame.title="MultiStream voor @"+target.name;
+    frame.title=label+" voor @"+target.name;
     frame.setAttribute("sandbox","allow-scripts allow-same-origin allow-presentation");
     frame.setAttribute("allow","fullscreen; picture-in-picture");
     frame.setAttribute("credentialless","");
@@ -120,17 +122,17 @@
     el("stage").classList.add("embedded");
     el("quality-wrap").hidden=true;
     el("enlarge").hidden=!embed.requestFullscreen;
-    el("try-tools").hidden=target.multiOnly;
+    el("try-tools").hidden=target.explicitExternal;
     el("retry-multi").hidden=false;
-    el("multi-help").hidden=false;
+    el("multi-help").hidden=woef;
     el("try-tools").title="Open @"+target.name+" via Tik.Tools. Hiervoor geldt een gratis opzoeklimiet.";
     el("open-player").href=url;
     el("open-player").hidden=false;
     screen.dataset.state="frame";
-    status("MultiStream laden","loading");
+    status(label+" laden","loading");
     frame.onload=()=>{
       // A third-party document loading does not confirm LIVE or playback.
-      if (frame.parentNode===embed) status("MultiStream · @"+target.name);
+      if (frame.parentNode===embed) status(label+" · @"+target.name);
     };
     embed.hidden=false;
     embed.replaceChildren(frame);
@@ -225,11 +227,11 @@
       return;
     }
     target.provider=target.type==="tiktok"?playerFor(target.name):"direct";
-    target.multiOnly=provider.value==="multi";
+    target.explicitExternal=["multi","woef"].includes(provider.value);
     if (target.name && current?.provider===target.provider && current.name?.toLowerCase()===target.name.toLowerCase() && !el("stop").disabled) {
       if (!embed.hidden) {
-        current.multiOnly=target.multiOnly;
-        el("try-tools").hidden=target.multiOnly;
+        current.explicitExternal=target.explicitExternal;
+        el("try-tools").hidden=target.explicitExternal;
         screen.scrollIntoView({block:"nearest"});
       }
       if (!video.hidden && video.paused) video.play().catch(()=>status("Druk op afspelen"));
@@ -244,8 +246,8 @@
       playback.open([target]);
       return;
     }
-    if (target.provider==="multi") {
-      openMulti(target);
+    if (target.provider==="multi" || target.provider==="woef") {
+      openExternal(target);
       return;
     }
     const token=attempt, name=target.name;
@@ -294,13 +296,13 @@
   // The embedded player cannot report success or failure to its parent.
   // Switch only on request, and keep the switch scoped to the displayed name.
   el("retry-multi").onclick=()=>{
-    if (current?.provider!=="multi" || embed.hidden) return;
+    if (!["multi","woef"].includes(current?.provider) || embed.hidden) return;
     // A user-requested reload always targets the embedded creator. It never
     // re-submits the form, whose name or preferred provider may have changed.
-    openMulti(current);
+    openExternal(current);
   };
   el("try-tools").onclick=()=>{
-    if (current?.provider!=="multi" || embed.hidden || current.multiOnly) return;
+    if (current?.provider!=="multi" || embed.hidden || current.explicitExternal) return;
     input.value="@"+current.name;
     suggested=current.name.toLowerCase();
     provider.value="auto";
@@ -345,8 +347,8 @@
   }
   async function refresh() {
     recent.prune();
-    // A MultiStream bookmark must not contact Tik.Tools on load or refresh.
-    if (multiLink || document.hidden || directory.fresh) return;
+    // An external player bookmark must not contact Tik.Tools on load or refresh.
+    if (externalLink || provider.value==="woef" || document.hidden || directory.fresh) return;
     el("selection").hidden=true;
     const rows=await directory.load();
     el("channels").replaceChildren(...rows.map(row=>{

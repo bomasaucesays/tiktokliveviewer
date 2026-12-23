@@ -12,6 +12,8 @@
 
 Een link zoals `#tools/@demo` aan het einde van het pagina-adres vult dat openbare profiel in en selecteert Tik.Tools voor die naam. De pagina doet pas een profielopzoeking na een klik op **LIVE bekijken**. Een link slaat zelf geen voorkeur op.
 
+Kies **Hondje Woef** om een uitzending met chat te openen. De link `#woef/@demo` kiest die speler vooraf en schakelt de lijst van Tik.Tools uit. De externe dienst krijgt de openbare profielnaam zodra je op **LIVE bekijken** klikt en kan sessies en kijkersactiviteit bijhouden. **Open apart** opent dezelfde kanaalpagina in dit tabblad.
+
 Met `#multi/@demo` kiest de pagina **MultiStream** voor het ingevulde profiel. Deze link negeert de opgeslagen Tik.Tools-voorkeur, laat de internationale lijst weg en opent geen kanaal voordat je zelf op **LIVE bekijken** klikt. Handmatig wisselen blijft mogelijk. De knop **Opnieuw laden** vraagt alleen het getoonde kanaal opnieuw op via MultiStream, ook als je intussen een andere naam hebt getypt.
 
 De melding “This TikTok creator couldn't be found” kan ook volgen op een tijdelijke fout bij het opzoeken van de naam. [MultiStream kan deze uitkomst tot een uur bewaren](https://github.com/designdelulu/multistream/blob/master/docs/TIKTOK.md#resolver-safety-production-endpoint). Livekamer kan die servercache niet verversen. De melding “playback could not be resolved” betekent dat MultiStream geen bruikbare videobron heeft gevonden.

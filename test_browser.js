@@ -371,3 +371,27 @@ test("Ongeldige MultiStream-links blijven leeg zonder ingebouwde speler",()=>{
     assert.equal(dom.embed.children.length,0);
   }
 });
+
+test("Hondje Woef opent alleen de gevraagde maker zonder MultiStream of Tik.Tools",async()=>{
+  const localStorage=storage();
+  localStorage.setItem("livekamer.tools.v1.demo","1");
+  const app=boot({hash:"#woef/@Demo",localStorage,visible:true}),{dom}=app;
+  assert.equal(dom.provider.value,"woef");
+  assert.equal(dom.embed.children.length,0);
+  app.submit();
+  const url="https://hondjewoef.com/live-connect/demo";
+  assert.equal(dom.embed.children[0].src,url);
+  assert.equal(dom["open-player"].href,url);
+  assert.equal(dom["multi-help"].hidden,true);
+  assert.equal(dom["try-tools"].hidden,true);
+  app.input("other");
+  dom["retry-multi"].onclick();
+  assert.equal(dom.embed.children[0].src,url);
+  app.submit("https://www.tiktok.com/@demo.name/live?secret=ignored");
+  assert.equal(dom.embed.children[0].src,url+".name");
+  await app.refresh();
+  assert.equal(app.listings,0);
+  assert.equal(app.queries,0);
+  dom.stop.onclick();
+  assert.equal(dom.embed.children.length,0);
+});
