@@ -1,4 +1,4 @@
-// Public status only. Keep the two requested handles and deduplication local.
+// Public status only. Keep pinned profiles, favorites and deduplication local.
 (() => {
   "use strict";
   const interval=300000, freshness=interval+100000;
@@ -43,6 +43,152 @@
       return classify(name,payload);
     } catch {return {state:"error"};}
   }
+  // Preferences live in this browser, separately from the two pinned status indicators.
+  const favKey="livekamer.favourites.v1", bellKey="livekamer.bells.v1", stateKey=bellKey+".status";
+  function readJSON(k,fallback){
+    try{return JSON.parse(localStorage.getItem(k))??fallback;}catch{return fallback;}
+  }
+  function writeJSON(k,value){
+    try{localStorage.setItem(k,JSON.stringify(value));return true;}catch{return false;}
+  }
+  const choices=()=>new Map(readJSON(bellKey,[]));
+  const muted=name=>choices().get(name)===false;
+  let pinned=()=>null, refreshBells=()=>{}, clearPinned=()=>{};
+  // Serialize status requests across tabs and honor a shared retry window.
+  async function lookup(name,signal){
+    const run=async()=>{
+      const retryKey=bellKey+'.retry',remaining=readJSON(retryKey,0)-Date.now();
+      if(remaining>0)return {state:'limited',delay:remaining};
+      const result=await check(name,signal);
+      if(result.delay) writeJSON(retryKey,Date.now()+result.delay);
+      return result;
+    };
+    return navigator.locks?.request ? navigator.locks.request(bellKey+'.network',{signal},run).catch(()=>({state:'error'})) : run();
+  }
+  function firstNotice(name,room){
+    if(!room) return true;
+    const key=bellKey+'.seen.'+name;
+    if(readJSON(key,'')===room) return false;
+    writeJSON(key,room);return true;
+  }
+  function favorites(){
+    const by=id=>document.getElementById(id), list=by('channels');
+    if(!list || !by('fav-tab')) return;
+    const help=document.createElement('div');
+    help.style.cssText='padding:10px 15px;border-top:1px solid var(--edge);font-size:12px;color:var(--muted)';
+    help.setAttribute('role','status');
+    help.hidden=true;
+    list.after(help);
+    const style=document.createElement('style');
+    style.textContent='.chat-open .bell-help{display:none}.bell{width:34px;height:36px;border-radius:9px;color:var(--muted);flex:none}.bell:hover{background:#ffffff12}.bell[aria-pressed=true]{color:var(--aqua);background:#63e4e616}.bell[aria-pressed=true] svg{fill:currentColor}.bell+button.star{flex:none}.row:has(.bell) .channel{min-width:0;padding-right:4px}';
+    help.className='bell-help';document.head.append(style);
+    const notices=new Map(),toasts=new Map();
+    let busy=false,blocked=false,failed=false,storageError=false;
+    const saved=()=>new Set(readJSON(favKey,[]).filter(n=>typeof n==='string' && /^[a-z0-9._]{1,24}$/.test(n) && !n.includes('..') && !n.endsWith('.')));
+    const enabled=name=>choices().get(name)??!!pinned(name);
+    const wanted=name=>saved().has(name) && choices().get(name)===true && !pinned(name);
+    function clear(name){notices.get(name)?.remove();notices.delete(name);toasts.get(name)?.close();toasts.delete(name);}
+    function alertLive(name){
+      clear(name);
+      const box=document.createElement('section'),go=document.createElement('button'),close=document.createElement('button');
+      const title='@'+name+' is LIVE';
+      box.className='live-notice';go.type=close.type='button';go.textContent=title+' · Kijken';
+      go.style.fontWeight='650';close.textContent='×';close.className='dismiss';close.setAttribute('aria-label','Melding sluiten');
+      close.onclick=()=>clear(name);
+      go.onclick=()=>{
+        window.focus();clear(name);
+        const input=by('stream-url');input.value='@'+name;input.dispatchEvent(new Event('input',{bubbles:true}));
+        by('stream-form').requestSubmit();
+      };
+      box.append(go,close);by('notifications').append(box);notices.set(name,box);
+      if(window.Notification?.permission==='granted') try{
+        const toast=new Notification(title,{body:'Klik om te kijken in Livekamer',tag:'livekamer-'+name,silent:true});
+        toast.onclick=()=>go.click();toasts.set(name,toast);
+        toast.onerror=()=>{failed=true;draw();};
+      }catch{failed=true;}
+    }
+    function toggle(name){
+      const next=!enabled(name),prefs=choices();
+      prefs.set(name,next);
+      storageError=!writeJSON(bellKey,[...prefs]);
+      if(storageError){draw();return;}
+      if(!next){clear(name);clearPinned(name);}
+      if(next && window.Notification?.permission==='default'){
+        try{Notification.requestPermission().then(draw,draw);}catch{failed=true;}
+      }
+      draw();tick();
+    }
+    function draw(){
+      const favs=saved(),data=readJSON(stateKey,{});
+      for(const name of notices.keys()) if(!wanted(name) || data[name]?.state!=='live' || data[name]?.at<Date.now()-freshness) clear(name);
+      const visible=by('fav-tab').getAttribute('aria-pressed')==='true';
+      help.hidden=!visible || !favs.size;
+      const count=[...favs].filter(enabled).length;
+      const desktop=window.Notification?.permission==='granted' && !failed;
+      help.textContent=storageError?'Opslaan mislukt. Sta sitegegevens toe.':!count?'Klik op het belletje voor LIVE-meldingen.':
+        (desktop?'Browsermeldingen aan. ':'Alleen in Livekamer. Sta meldingen toe in je browser. ')+'Laat dit tabblad open. Controle elke 5 min.';
+      for(const row of list.querySelectorAll('.row[data-name]')){
+        const name=row.dataset.name;
+        let bell=row.querySelector('.bell');
+        if(!favs.has(name)){bell?.remove();continue;}
+        if(!bell){
+          bell=document.createElement('button');bell.className='bell';bell.type='button';
+          bell.innerHTML='<svg aria-hidden="true" width="19" height="19" viewBox="0 0 24 24" stroke="currentColor" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9a6 6 0 0 1 12 0c0 5 2.5 6 2.5 8H3.5C3.5 15 6 14 6 9Z"/><path d="M10 20a2.4 2.4 0 0 0 4 0"/></svg>';
+          bell.onclick=()=>toggle(name);row.insertBefore(bell,row.querySelector('.star'));
+        }
+        const on=enabled(name),state=pinned(name)||data[name];
+        bell.title='LIVE-meldingen voor @'+name+(on?' uitzetten':' aanzetten');
+        bell.setAttribute('aria-label',bell.title);bell.setAttribute('aria-pressed',String(on));
+        if(visible){
+          const sub=row.querySelector('.who small'),fresh=state?.at>Date.now()-freshness;
+          sub.textContent=!on?'Meldingen uit':fresh && state.state==='live'?'● LIVE':fresh && state.state==='unconfirmed'?'Meldingen aan · Offline':
+            data.retryAt>Date.now()?'Opzoeklimiet · wacht':blocked?'Controle geblokkeerd':fresh?'Status onbekend':'Meldingen aan';
+          sub.style.color=on && fresh && state.state==='live'?'var(--pink)':'';
+        }
+      }
+    }
+    function sync(){
+      const favs=saved(),prefs=choices();
+      for(const name of prefs.keys()) if(!favs.has(name)) prefs.delete(name);
+      if(prefs.size!==choices().size) writeJSON(bellKey,[...prefs]);
+      draw();tick();
+    }
+    async function poll(){
+      for(const name of saved()){
+        if(!wanted(name)) continue;
+        const data=readJSON(stateKey,{});
+        if(data.retryAt>Date.now() || blocked) break;
+        if(data[name]?.at>Date.now()-interval) continue;
+        const ctrl=new AbortController(),timer=setTimeout(()=>ctrl.abort(),14000);
+        let result;
+        try{result=await lookup(name,ctrl.signal);}finally{clearTimeout(timer);}
+        const now=Date.now();
+        if(result.delay) data.retryAt=now+result.delay;
+        if(result.state==='denied') blocked=true;
+        const {next,notify}=advance(data[name],result,now);
+        if(wanted(name)) data[name]=next;
+        if(!writeJSON(stateKey,data)){storageError=true;draw();break;}
+        if(wanted(name) && notify && firstNotice(name,result.room)) alertLive(name);
+        draw();
+        if(result.delay || blocked) break;
+        await new Promise(resolve=>setTimeout(resolve,2000));
+      }
+    }
+    async function tick(){
+      if(busy || blocked || ![...saved()].some(wanted)) return;
+      busy=true;
+      try{
+        if(navigator.locks?.request) await navigator.locks.request(stateKey,{ifAvailable:true},lock=>lock?poll():undefined);
+        else await poll();
+      }finally{busy=false;draw();}
+    }
+    refreshBells=draw;
+    new MutationObserver(sync).observe(list,{childList:true});
+    window.addEventListener('storage',e=>{if([favKey,bellKey,stateKey,null].includes(e.key)) sync();});
+    document.addEventListener('visibilitychange',()=>{if(!document.hidden)sync();});
+    setInterval(()=>{draw();tick();},20000);sync();
+  }
+  if(typeof document!=='undefined') document.addEventListener('DOMContentLoaded',favorites);
   function mount({bar,info,links,names,control,save,key}) {
     const by=id=>document.getElementById(id);
     const start=by("monitor-enable"),pause=by("monitor-pause"),native=by("native-enable");
@@ -65,6 +211,15 @@
       toasts.get(id)?.close();
       toasts.delete(id);
     }
+    pinned=name=>{
+      if(bar.hidden || !names.includes(name))return null;
+      if(extension?.enabled){
+        const row=extension.rows?.find?.(r=>r[0]===name);
+        return {state:row?.[1],at:row?.[2]};
+      }
+      return enabled ? data[name]||{} : null;
+    };
+    clearPinned=clear;
     function clearAll() {
       for (const id of [...notices.keys()]) clear(id);
       document.title=title;
@@ -72,6 +227,7 @@
     function show(i,test=false,desktop=true) {
       const id=test?"test":names[i];
       clear(id);
+      if(!test && muted(id)) return;
       const headline=test?"Testmelding van Livekamer":"@"+id+" is LIVE";
       const message=test?"Zo ziet een melding eruit. Dit is geen uitzending.":"LIVE gemeld om "+time(Date.now())+".";
       const box=document.createElement("section"),body=document.createElement("div");
@@ -99,6 +255,7 @@
       }
     }
     function draw(){
+      refreshBells();
       if (bar.hidden) return;
       const useExt=!!extension?.enabled, active=enabled || useExt;
       control.hidden=!extension;
@@ -157,7 +314,7 @@
           const name=due[i], ctrl=controller=new AbortController();
           const timer=setTimeout(()=>ctrl.abort(),14000);
           let outcome;
-          try {outcome=await check(name,ctrl.signal);}
+          try {outcome=await lookup(name,ctrl.signal);}
           finally {clearTimeout(timer);}
           if (!active() || token!==run) return;
           read();
@@ -167,7 +324,7 @@
           if(outcome.delay) data.retryAt=now+outcome.delay;
           if(outcome.state==="denied") denied=true;
           if(!set(storageKey,JSON.stringify(data))) temporary=true;
-          if(notify) show(names.indexOf(name));
+          if(notify && firstNotice(name,outcome.room)) show(names.indexOf(name));
           draw();
           if(outcome.delay || denied) break;
         }
