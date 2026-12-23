@@ -41,10 +41,53 @@
     el("origin").hidden=!room?.source;
     text("origin",room?.source?"Gegevens van "+room.source:"");
   }
-  function updateProvider() {
-    text("provider-hint",provider.value==="tools" ? "Extra streamgegevens · Gratis opzoeklimiet" :
-      "Gratis · Experimentele TikTok-speler");
+  // A URL fragment can prefill one public handle, never submit it or save it.
+  const link=/^#tools\/@([a-z0-9._]{1,24})$/i.exec(location.hash || "");
+  let suggested=link && !link[1].includes("..") && !link[1].endsWith(".") ? link[1].toLowerCase() : "";
+  if (suggested) input.value="@"+suggested;
+  const remember=el("remember-tools");
+  const preferenceKey=name=>"livekamer.tools.v1."+name.toLowerCase();
+  function stored(name) {
+    try { return !!name && window.localStorage.getItem(preferenceKey(name))==="1"; }
+    catch { return false; }
   }
+  function inputName() {
+    try { return source.classifySource(input.value,format.value,local).name?.toLowerCase() || ""; }
+    catch { return ""; }
+  }
+  function playerFor(name) {
+    if (provider.value!=="auto") return provider.value;
+    return name && (stored(name) || name.toLowerCase()===suggested) ? "tools" : "multi";
+  }
+  function updateProvider() {
+    const name=inputName(), saved=stored(name);
+    const playing=current?.provider==="tools" && current.played && current.name.toLowerCase()===name;
+    remember.hidden=!saved && !playing;
+    remember.textContent=saved?"Voorkeur wissen":"Onthoud Tik.Tools voor dit profiel";
+    remember.title=saved?"Voorkeur voor @"+name+" uit deze browser verwijderen":
+      "Tik.Tools voor @"+name+" in deze browser onthouden";
+    const tools=playerFor(name)==="tools";
+    const tag=provider.value==="auto" && saved ? "Opgeslagen · " : "";
+    text("provider-hint",tools ? tag+"Tik.Tools · Gratis opzoeklimiet" :
+      "MultiStream · Gratis");
+  }
+  remember.onclick=()=>{
+    const name=inputName();
+    if (!name || remember.hidden) return;
+    const remove=stored(name);
+    if (!remove && !(current?.provider==="tools" && current.played && current.name.toLowerCase()===name)) return;
+    try {
+      if (remove) window.localStorage.removeItem(preferenceKey(name));
+      else window.localStorage.setItem(preferenceKey(name),"1");
+    } catch {
+      hint("Deze browser kan je voorkeur niet bewaren. Je kunt de speler ook handmatig kiezen.");
+      return;
+    }
+    suggested="";
+    provider.value="auto";
+    hint("");
+    updateProvider();
+  };
   function dropFrame() {
     embed.replaceChildren();
     embed.hidden=true;
@@ -52,6 +95,7 @@
     el("wave").hidden=false;
     el("quality-wrap").hidden=false;
     el("enlarge").hidden=true;
+    el("try-tools").hidden=true;
     el("open-player").hidden=true;
     el("open-player").removeAttribute("href");
   }
@@ -70,6 +114,8 @@
     el("stage").classList.add("embedded");
     el("quality-wrap").hidden=true;
     el("enlarge").hidden=!embed.requestFullscreen;
+    el("try-tools").hidden=false;
+    el("try-tools").title="Open @"+target.name+" via Tik.Tools. Hiervoor geldt een gratis opzoeklimiet.";
     el("open-player").href=url;
     el("open-player").hidden=false;
     screen.dataset.state="frame";
@@ -94,6 +140,8 @@
     const byName=current?.type==="tiktok";
     if (key==="error" || key==="ended") {
       const ended=key==="ended";
+      if (current) current.played=false;
+      updateProvider();
       recent.forget(current?.name);
       el("stop").disabled=true;
       show(ended?"ended":"error",ended?"Uitzending afgelopen":"Geen beeld beschikbaar",
@@ -117,6 +165,10 @@
     el("placeholder").hidden=true;
     screen.dataset.state="video";
     if (key==="playing") {
+      if (current?.provider==="tools") {
+        current.played=true;
+        updateProvider();
+      }
       status(byName?"LIVE":"Speelt af","success");
       field("live-status",byName?"LIVE":"Speelt af");
     } else if (key==="waiting") status("Bufferen","loading");
@@ -130,6 +182,7 @@
     controller?.abort();
     controller=null;
     current=null;
+    updateProvider();
     dropFrame();
     playback.stop();
     el("stop").disabled=true;
@@ -149,6 +202,8 @@
     el("paste").hidden=!el("clear").hidden;
     el("format-row").hidden=true;
     format.value="auto";
+    if (suggested && inputName()!==suggested) suggested="";
+    updateProvider();
     hint("");
     el("again").hidden=true;
   }
@@ -161,7 +216,7 @@
       hint(error.message);
       return;
     }
-    target.provider=target.type==="tiktok"?provider.value:"direct";
+    target.provider=target.type==="tiktok"?playerFor(target.name):"direct";
     if (target.name && current?.provider===target.provider && current.name?.toLowerCase()===target.name.toLowerCase() && !el("stop").disabled) {
       if (!embed.hidden) screen.scrollIntoView({block:"nearest"});
       if (!video.hidden && video.paused) video.play().catch(()=>status("Druk op afspelen"));
@@ -223,12 +278,21 @@
   input.addEventListener("input",edit);
   format.addEventListener("change",()=>hint(""));
   provider.addEventListener("change",updateProvider);
-  updateProvider();
+  // The embedded player cannot report success or failure to its parent.
+  // Switch only on request, and keep the switch scoped to the displayed name.
+  el("try-tools").onclick=()=>{
+    if (current?.provider!=="multi" || embed.hidden) return;
+    input.value="@"+current.name;
+    suggested=current.name.toLowerCase();
+    provider.value="auto";
+    edit();
+    form.requestSubmit();
+  };
   el("switch-player").onclick=()=>{
-    if (!current?.name) return;
+    if (current?.provider!=="tools" || el("alternatives").hidden) return;
     input.value="@"+current.name;
     provider.value="multi";
-    updateProvider();
+    suggested="";
     edit();
     form.requestSubmit();
   };

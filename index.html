@@ -7,13 +7,13 @@
   <meta name="referrer" content="no-referrer">
   <title>Livekamer — TikTok LIVE kijken</title>
   <link rel="stylesheet" href="styles.css">
-  <link rel="stylesheet" href="browser.css?v=9">
+  <link rel="stylesheet" href="browser.css?v=10">
   <script defer src="https://cdn.jsdelivr.net/npm/hls.js@1.5.18/dist/hls.min.js" crossorigin="anonymous"></script>
   <script defer src="https://cdn.jsdelivr.net/npm/dashjs@4.7.4/dist/dash.all.min.js" crossorigin="anonymous"></script>
   <script defer src="https://cdn.jsdelivr.net/npm/mpegts.js@1.8.2/dist/mpegts.min.js" crossorigin="anonymous"></script>
-  <script defer src="public-live.js?v=9"></script>
-  <script defer src="playback.js?v=9"></script>
-  <script defer src="browser.js?v=9"></script>
+  <script defer src="public-live.js?v=10"></script>
+  <script defer src="playback.js?v=10"></script>
+  <script defer src="browser.js?v=10"></script>
 </head>
 <body>
   <header class="topbar">
@@ -42,10 +42,12 @@
       <div class="provider-row">
         <label for="provider">Speler</label>
         <select id="provider" aria-describedby="provider-hint">
-          <option value="multi" selected>MultiStream</option>
+          <option value="auto" selected>Automatisch</option>
+          <option value="multi">MultiStream</option>
           <option value="tools">Tik.Tools</option>
         </select>
-        <span id="provider-hint">Gratis · Experimentele TikTok-speler</span>
+        <span id="provider-hint">MultiStream · Gratis</span>
+        <button type="button" class="text-button" id="remember-tools" hidden>Onthoud Tik.Tools voor dit profiel</button>
       </div>
       <p id="input-message" role="alert" hidden></p>
     </form>
@@ -65,6 +67,7 @@
         <div class="player-footer">
           <div role="status" id="state">Geen actieve stream</div>
           <div class="control-group">
+            <button type="button" id="try-tools" class="secondary" hidden>Geen beeld? Probeer Tik.Tools</button>
             <a id="open-player" rel="noopener noreferrer" hidden>Open apart ↗</a>
             <button type="button" class="secondary" id="enlarge" hidden>Volledig scherm</button>
             <label class="quality" id="quality-wrap"><i aria-hidden="true"></i><select id="quality" aria-label="Streamkwaliteit" disabled><option>Automatisch</option></select></label>
@@ -105,13 +108,15 @@
     <button class="icon-button" id="close" aria-label="Sluiten" type="button">×</button>
     <h2 id="help-title">Hoe werkt Livekamer?</h2>
     <h3>Een LIVE zoeken</h3>
-    <p>Vul een naam, @naam of volledige TikTok-profiel- of LIVE-link in. Klik op <b>LIVE bekijken</b>. MultiStream opent in de speler. Klik zo nodig op <b>Enter</b> of op afspelen. Met <b>Stop</b> sluit je de hele speler.</p>
+    <p>Vul een naam, @naam of volledige TikTok-profiel- of LIVE-link in. Klik op <b>LIVE bekijken</b>. Zonder opgeslagen voorkeur opent MultiStream. Klik zo nodig op <b>Enter</b> of op afspelen. Met <b>Stop</b> sluit je de hele speler.</p>
     <h3>Welke speler?</h3>
     <p>MultiStream zoekt de maker zelf op en heeft geen Tik.Tools-opzoeking nodig. De TikTok-ondersteuning is experimenteel. MultiStream kan het aantal nieuwe zoekopdrachten beperken. De status van de uitzending zie je in de speler.</p>
+    <p>Geeft MultiStream geen beeld? Klik onder de speler op <b>Geen beeld? Probeer Tik.Tools</b>. Zodra het beeld speelt, kun je boven de video op <b>Onthoud Tik.Tools voor dit profiel</b> klikken. Bij <b>Automatisch</b> opent dit profiel dan meteen met Tik.Tools.</p>
     <p>Kies voor instelbare beeldkwaliteit en extra streamgegevens <b>Tik.Tools</b> en klik op <b>LIVE bekijken</b>. Deze optie heeft een eigen gratis opzoeklimiet. Een directe videolink speelt altijd in Livekamer.</p>
     <h3>Wat kan ik bekijken?</h3>
     <p>Alleen openbare streams. Beschikbaarheid en kijktijd hangen af van de aanbieder en de uitzending. Je kunt ook een directe HLS-, FLV-, DASH- of MP4-link plakken als de bron weergave in je browser toestaat.</p>
     <h3>Privacy en bronnen</h3>
+    <p>Alleen als je een voorkeur opslaat, bewaart Livekamer de profielnaam met je spelerkeuze in deze browser. Vul de naam opnieuw in en kies <b>Voorkeur wissen</b> om die te verwijderen.</p>
     <p>De gekozen speler ontvangt de gebruikersnaam van de maker. De internationale lijst komt apart van Tik.Tools. Je TikTok-login en de overige delen van een geplakte profiellink blijven buiten de aanvraag. Bij Tik.Tools kan Livekamer de link twee minuten in dit tabblad hergebruiken. MultiStream heeft een eigen interface en kan kanaalvoorkeuren opslaan. Aanbieders kunnen je verbinding registreren. Volledige anonimiteit is niet gegarandeerd.</p>
     <p>Externe links openen andere websites die je bestaande aanmelding kunnen gebruiken.</p>
   </dialog>

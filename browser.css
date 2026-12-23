@@ -140,3 +140,14 @@ dialog p{font-size:15px;color:#b8c5d6;line-height:1.55;margin:6px 0 0}
   .embedded .control-group{justify-content:space-between;gap:8px;width:100%}
   #open-player,#enlarge{font-size:12px}
 }
+
+.provider-row,.embedded .control-group{flex-wrap:wrap}
+#remember-tools,#try-tools{color:var(--accent);font-size:13px}
+#remember-tools{padding:6px 0}
+#try-tools{border-color:#38665f;background:#15332f}
+#try-tools:hover{background:#1b4841}
+@media(max-width:570px){
+  #try-tools{width:100%;padding-block:11px}
+  #provider-hint{flex:1;min-width:100px}
+  #remember-tools{width:100%;text-align:left}
+}

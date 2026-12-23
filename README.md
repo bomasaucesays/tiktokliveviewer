@@ -5,9 +5,12 @@
 ## Een openbare LIVE bekijken
 
 1. Vul een gebruikersnaam, `@naam`, volledige profiellink of LIVE-link in. Bij een verkorte deellink heb je de naam nodig.
-2. Kies **LIVE bekijken**. Standaard opent [MultiStream](https://multistream.cc/) in de pagina. Klik zo nodig op **Enter** of op afspelen. Met **Stop** sluit je de hele speler.
-3. Je kunt ook **Tik.Tools** kiezen en op **LIVE bekijken** klikken. In deze modus kun je de beeldkwaliteit aanpassen als er meerdere kwaliteiten beschikbaar zijn. Deze optie heeft een eigen zoeklimiet.
-4. Met een directe HTTPS-videolink gebruikt Livekamer de eigen speler voor HLS, FLV, MPEG-DASH, MP4 of WebM.
+2. Kies **LIVE bekijken**. Bij **Automatisch** opent zonder eigen voorkeur [MultiStream](https://multistream.cc/) in de pagina. Klik zo nodig op **Enter** of op afspelen. Met **Stop** sluit je de hele speler.
+3. Krijg je geen beeld in MultiStream? Klik onder de speler op **Geen beeld? Probeer Tik.Tools**. Je kunt ook **Tik.Tools** kiezen en op **LIVE bekijken** klikken. In deze modus kun je de beeldkwaliteit aanpassen als er meerdere kwaliteiten beschikbaar zijn. Deze optie heeft een eigen zoeklimiet.
+4. Als de video via Tik.Tools speelt, klik je desgewenst op **Onthoud Tik.Tools voor dit profiel**. Bij **Automatisch** kiest Livekamer daarna op deze browser Tik.Tools voor die naam. Andere profielen blijven bij MultiStream. Een handmatig gekozen speler heeft voorrang. Vul de naam in en kies **Voorkeur wissen** om de instelling te verwijderen.
+5. Met een directe HTTPS-videolink gebruikt Livekamer de eigen speler voor HLS, FLV, MPEG-DASH, MP4 of WebM.
+
+Een link zoals `#tools/@demo` aan het einde van het pagina-adres vult dat openbare profiel in en selecteert Tik.Tools voor die naam. De pagina doet pas een profielopzoeking na een klik op **LIVE bekijken**. Een link slaat zelf geen voorkeur op.
 
 ## Beschikbaarheid en privacy
 
@@ -15,11 +18,11 @@ De standaardspeler opent het openbare kanaal via de deelpagina van MultiStream. 
 
 De [openbare lijst van Tik.Tools](https://tik.tools/docs) bevat maximaal tien internationale kanalen. Livekamer haalt die selectie ten hoogste eens per vijf minuten per geopende pagina op. De lijst kan alleen namen en kijkersaantallen bevatten. De speler haalt de videobron op zodra je een kanaal kiest. De [Belgische ranglijst van TokTokData](https://toktokdata.live/rankings/be/popular-live) opent apart.
 
-Alleen als je expliciet kiest voor de Tik.Tools-speler stuurt Livekamer de openbare gebruikersnaam van de maker naar [Tik.Tools](https://tik.tools/docs) via `/webcast/room_video`. De [SDK](https://github.com/tiktool/tiktok-live-recorder) ondersteunt aanvragen zonder sleutel met een limiet per IP-adres. Er gaan geen TikTok-inloggegevens of extra linkparameters mee. Als de lijst al een geldige bron voor dezelfde naam bevat, is deze aanvraag overbodig.
+Bij gebruik van de Tik.Tools-speler, ook via een opgeslagen voorkeur of een vooringevulde link, stuurt Livekamer de openbare gebruikersnaam van de maker naar [Tik.Tools](https://tik.tools/docs) via `/webcast/room_video`. De [SDK](https://github.com/tiktool/tiktok-live-recorder) ondersteunt aanvragen zonder sleutel met een limiet per IP-adres. Er gaan geen TikTok-inloggegevens of extra linkparameters mee. Als de lijst al een geldige bron voor dezelfde naam bevat, is deze aanvraag overbodig.
 
 De ingebouwde speler gebruikt de beschikbare openbare videobronnen. Browsers met ondersteuning voor live FLV via Media Source Extensions beginnen met FLV wanneer die variant beschikbaar is. Andere browsers beginnen met HLS. Bij een technische fout kan de speler één keer wisselen tussen de twee formaten van dezelfde kwaliteit. De speler stopt bij een expliciete toegangsweigering. Streams met een gemelde leeftijdsgrens of aanmeldplicht worden niet geopend.
 
-De website is openbaar. De Tik.Tools-speler bewaart recente openbare videolinks maximaal twee minuten in het geheugen van het tabblad om herhaalde aanvragen te beperken. Na een afspeelfout of het einde van een video vervalt de opgeslagen bron direct. Bij het verlaten van de pagina wordt het geheugen leeggemaakt. Livekamer zelf schrijft geen zoekgeschiedenis naar schijf. TikTok, de videobron en externe diensten kunnen verbindingen registreren. Volledige anonimiteit is niet gegarandeerd. Links naar andere websites kunnen een bestaande aanmelding op die sites gebruiken.
+De website is openbaar. De Tik.Tools-speler bewaart recente openbare videolinks maximaal twee minuten in het geheugen van het tabblad om herhaalde aanvragen te beperken. Na een afspeelfout of het einde van een video vervalt de opgeslagen bron direct. Bij het verlaten van de pagina wordt het geheugen leeggemaakt. Livekamer bewaart alleen uitdrukkelijk gekozen spelervoorkeuren per gebruikersnaam in de lokale browseropslag. Livekamer houdt geen zoekgeschiedenis bij. TikTok, de videobron en externe diensten kunnen verbindingen registreren. Volledige anonimiteit is niet gegarandeerd. Links naar andere websites kunnen een bestaande aanmelding op die sites gebruiken.
 
 ## GitHub Pages
 
