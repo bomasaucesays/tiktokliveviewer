@@ -22,149 +22,32 @@
     #live-alerts button{font:inherit;color:inherit;cursor:pointer;background:transparent;border:0;text-decoration:underline;padding:4px}
     #live-alerts .onair{display:inline-block;background:#50efd0;color:#092322;border-radius:20px;text-decoration:none;padding:7px 14px;font-weight:700;overflow-wrap:anywhere}
     #alert-list{display:contents}
+    #alert-list a,#watch-guide summary{color:#65f0d7;cursor:pointer;font-weight:600;overflow-wrap:anywhere}
     #alert-info{color:#c6cbe2;font-size:12px}
+    #watch-guide[open]{flex-basis:100%;margin:auto;max-width:780px}
+    #watch-guide ol{padding-left:22px;line-height:1.55}
+    #watch-guide li{margin:6px 0}
+    #live-alerts #download-watch,#live-alerts #watch-control{background:#50efd0;color:#092322;border-radius:20px;text-decoration:none;padding:7px 14px;font-weight:700}
+    @media(max-width:720px){#live-alerts:has(details[open]){position:relative}#live-alerts{gap:6px 12px;font-size:13px}}
   </style>
   <aside id="live-alerts" hidden aria-label="LIVE-meldingen">
     <div id="alert-list" aria-live="polite"></div>
-    <span id="quick-watch" style="display:contents"></span>
     <span id="alert-info" role="status"></span>
-    <label><input id="alert-full" type="checkbox" autocomplete="off"> Beide profielen automatisch controleren (kost opzoekingen)</label>
+    <button id="watch-control" type="button" hidden>Controle starten</button>
+    <details id="watch-guide">
+      <summary>LIVE-meldingen instellen</summary>
+      <ol>
+        <li>Open deze persoonlijke link op je computer in Brave, Chrome of Edge en log daar in op TikTok.</li>
+        <li>Download en pak de ZIP uit. Bewaar de map. De twee profielnamen staan in je eigen download.</li>
+        <li>Ga naar <code>brave://extensions</code>, <code>chrome://extensions</code> of <code>edge://extensions</code>. Schakel de ontwikkelaarsmodus in en kies <b>Uitgepakte extensie laden</b>. Selecteer de map met manifest.json.</li>
+        <li>Vernieuw Livekamer en kies <b>Controle starten</b>. Laat de browser en twee controletabbladen open. Sta systeemmeldingen toe.</li>
+      </ol>
+      <p>De uitbreiding controleert elke vijf minuten de LIVE-badge op beide profielen. TikTok kan je profielbezoek tonen. Bij het starten van je browser hervat de controle. Stoppen kan hierboven. Zonder badge blijft de status onbevestigd. Korte LIVE’s kunnen tussen controles vallen.</p>
+      <button id="download-watch" type="button">Uitbreiding downloaden (.zip)</button>
+    </details>
     <button id="alert-save" type="button">Onthoud op dit apparaat</button>
     <button id="alert-stop" type="button">Meldingen uit</button>
   </aside>
-  <script>
-  window.addEventListener("DOMContentLoaded", () => {
-    document.getElementById("switch-woef").onclick=()=>{
-      const provider=document.getElementById("provider");
-      document.getElementById("stream-url").value=document.getElementById("options-name").textContent;
-      provider.value="woef";
-      provider.dispatchEvent(new Event("change",{bubbles:true}));
-      document.getElementById("stream-form").requestSubmit();
-    };
-    const key="livekamer.alerts.v1", by=id=>document.getElementById(id);
-    const bar=by("live-alerts"),list=by("alert-list"),info=by("alert-info"),save=by("alert-save");
-    let saved="";
-    try {saved=localStorage.getItem(key)||"";} catch {}
-    const fromLink=location.hash.startsWith("#meldingen/"), raw=fromLink?location.hash.slice(11):saved;
-    if(!/^[a-z0-9._]{1,24},[a-z0-9._]{1,24}$/i.test(raw))return;
-    const names=[...new Set(raw.toLowerCase().split(","))];
-    if(names.length!==2||names.some(n=>n.includes("..")||n.endsWith(".")))return;
-    const period=300000, cacheKey=key+"."+raw;
-    let active=true,busy=false,next=0,controller,timer;
-    const full=by("alert-full"),selection=by("selection"),channels=by("channels");
-    full.checked=false;
-    function openWoef(name){
-      const input=by("stream-url"),provider=by("provider");
-      provider.value="woef";
-      provider.dispatchEvent(new Event("change",{bubbles:true}));
-      input.value="@"+name;
-      input.dispatchEvent(new Event("input",{bubbles:true}));
-      by("stream-form").requestSubmit();
-      by("stage").scrollIntoView({block:"center"});
-    }
-    function quick(name,live){
-      const b=document.createElement("button");
-      b.type="button";b.className=live?"onair":"";
-      b.textContent=(live?"● ":"")+"@"+name+(live?" is LIVE · Kijk nu":" · Kijk");
-      b.title="Via Hondje Woef kijken zonder Tik.Tools-opzoeking";
-      b.onclick=()=>openWoef(name);
-      return b;
-    }
-    function light(){
-      if(!active||full.checked)return;
-      const available=selection.hidden?[]:Array.from(channels.querySelectorAll("button"),b=>b.title.split(" ")[0].toLowerCase());
-      list.replaceChildren(...names.map(n=>quick(n,available.includes("@"+n))));
-      info.textContent="Kijk via Hondje Woef · LIVE-meldingen alleen voor de openbare top 10";
-      info.title="Geen extra profielopzoekingen. Een ontbrekende naam in de lijst betekent niet dat iemand offline is.";
-    }
-    const observer=new MutationObserver(light);
-    observer.observe(selection,{attributes:true,attributeFilter:["hidden"],childList:true,subtree:true});
-    full.onchange=()=>{
-      clearTimeout(timer);
-      next=0;
-      if(full.checked){
-        by("quick-watch").replaceChildren(...names.map(n=>quick(n,false)));
-        refresh();
-      }else{
-        controller?.abort();
-        by("quick-watch").replaceChildren();
-        light();
-      }
-    };
-    bar.hidden=false;
-    save.hidden=saved===raw;
-    save.onclick=()=>{
-      try {localStorage.setItem(key,raw);save.hidden=true;}
-      catch {save.textContent="Opslaan geblokkeerd";}
-    };
-    by("alert-stop").onclick=()=>{
-      active=false;observer.disconnect();clearTimeout(timer);controller?.abort();bar.hidden=true;
-      try {localStorage.removeItem(key);localStorage.removeItem(cacheKey);} catch {}
-      if(fromLink)history.replaceState(null,"",location.pathname+location.search);
-    };
-    function render(data){
-      list.replaceChildren();
-      for(const name of names.filter(n=>data.live.includes(n))){
-        const button=document.createElement("button");
-        button.className="onair";button.type="button";
-        button.textContent="● @"+name+" is LIVE · Kijk nu";
-        button.onclick=()=>{
-          const input=by("stream-url");
-          input.value="@"+name;input.dispatchEvent(new Event("input",{bubbles:true}));
-          by("stream-form").requestSubmit();
-          by("stage").scrollIntoView({block:"center"});
-        };
-        list.append(button);
-      }
-      const time=new Date(data.at).toLocaleTimeString("nl-BE",{hour:"2-digit",minute:"2-digit"});
-      const state=data.limit?"Opzoeklimiet bereikt":data.failed?"Status deels of volledig onbekend":data.live.length?"Gecontroleerd":"Geen LIVE bevestigd";
-      info.textContent=state+" · "+time+" · Tik.Tools"+(data.limit?" · controle gepauzeerd":" · elke 5 min");
-      info.title=names.map(n=>"@"+n).join(" en ")+" · De controles kunnen meetellen voor je gratis limiet.";
-    }
-    function schedule(){
-      clearTimeout(timer);
-      if(active&&!document.hidden)timer=setTimeout(refresh,Math.max(500,next-Date.now()+100));
-    }
-    async function refresh(){
-      if(!full.checked){light();return;}
-      if(!active||busy||document.hidden)return;
-      if(Date.now()<next){schedule();return;}
-      try{
-        const data=JSON.parse(localStorage.getItem(cacheKey));
-        if(data&&Array.isArray(data.live)&&data.at<=Date.now()&&data.until>Date.now()&&data.until-data.at<=86400000){
-          next=data.until;if(Date.now()-data.at>=period)data.live=[];
-          render(data);schedule();return;
-        }
-      }catch{}
-      busy=true;list.replaceChildren();info.textContent="LIVE-status controleren via Tik.Tools…";
-      const data={at:Date.now(),live:[],failed:false,limit:false};
-      let wait=period;
-      for(const name of names){
-        if(!active||!full.checked||document.hidden){data.failed=true;break;}
-        controller=new AbortController();
-        const abort=setTimeout(()=>controller.abort(),10000);
-        try{
-          const room=await window.LiveSource.lookupTikTokLive(name,controller.signal);
-          if(room.name.toLowerCase()===name)data.live.push(name);
-        }catch(e){
-          if(e.code==="limit"){
-            data.limit=true;data.live=[];wait=Math.max(1800000,(e.retryAfter||0)*1000);break;
-          }
-          if(!["offline","ended","notfound"].includes(e.code))data.failed=true;
-        }finally{clearTimeout(abort);}
-      }
-      busy=false;
-      if(!active||!full.checked)return;
-      next=data.until=data.at+wait;
-      try{localStorage.setItem(cacheKey,JSON.stringify(data));}catch{}
-      render(data);schedule();
-    }
-    document.addEventListener("visibilitychange",async()=>{if(!document.hidden)await refresh();else clearTimeout(timer);});
-    window.addEventListener("pageshow",refresh);
-    refresh();
-  });
-  </script>
-
   <header class="topbar">
     <a class="brand" href="./"><span class="brand-mark" aria-hidden="true"><span></span></span>Livekamer</a>
     <nav aria-label="Meer informatie">
@@ -201,9 +84,10 @@
       </div>
       <div style="display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:10px;font-size:.88rem">
         <span>Extern kijken</span>
+        <button type="button" class="secondary" id="open-tiktok">TikTok LIVE ↗</button>
         <button type="button" class="secondary" id="open-exporter">TikExporter ↗</button>
         <button type="button" class="secondary" id="copy-handle">Naam kopiëren en TokGhost openen ↗</button>
-        <span role="status" id="viewer-feedback" style="flex-basis:100%;color:var(--muted)">TikExporter opent het profiel. Plak bij TokGhost de gekopieerde naam en kies View live.</span>
+        <span role="status" id="viewer-feedback" style="flex-basis:100%;color:var(--muted)">Bij publieksbeheer kies je TikTok LIVE met je eigen account. Plak bij TokGhost de gekopieerde naam.</span>
         <a id="ghost-manual" href="https://tokghost.com/tiktok-live-viewer/" target="_blank" rel="noopener noreferrer" hidden>TokGhost openen ↗</a>
       </div>
       <script>
@@ -229,6 +113,10 @@
         input.addEventListener("input", resetNote);
         by("clear").addEventListener("click", resetNote);
         by("paste").addEventListener("click", resetNote);
+        by("open-tiktok").onclick=()=>{
+          const name=handle();
+          if(name)window.open("https://www.tiktok.com/@"+encodeURIComponent(name)+"/live","_blank","noopener,noreferrer");
+        };
         by("open-exporter").onclick = () => {
           const name = handle();
           if (!name) return;
@@ -328,11 +216,12 @@
     <p>Bij <b>MultiStream</b> blijft de keuze voor deze speler gelden, ook voor profielen met een opgeslagen voorkeur. Met <b>Opnieuw laden</b> probeer je het opnieuw. In de stand <b>Automatisch</b> kun je ook kiezen voor <b>Geen beeld? Probeer Tik.Tools</b>. Zodra het beeld speelt, kun je boven de video op <b>Onthoud Tik.Tools voor dit profiel</b> klikken. Bij <b>Automatisch</b> opent dit profiel dan meteen met Tik.Tools.</p>
     <p>Kies voor instelbare beeldkwaliteit en extra streamgegevens <b>Tik.Tools</b> en klik op <b>LIVE bekijken</b>. Deze optie heeft een eigen gratis opzoeklimiet. Een directe videolink speelt altijd in Livekamer.</p>
     <h3>Wat kan ik bekijken?</h3>
-    <p>Alleen openbare streams. Beschikbaarheid en kijktijd hangen af van de aanbieder en de uitzending. Je kunt ook een directe HLS-, FLV-, DASH- of MP4-link plakken als de bron weergave in je browser toestaat.</p>
+    <p>De ingebouwde spelers zijn voor openbare streams. TikTok LIVE opent in een apart tabblad met je eigen TikTok-aanmelding en toegangsrechten. Beschikbaarheid en kijktijd hangen af van de aanbieder en de uitzending. Je kunt ook een directe HLS-, FLV-, DASH- of MP4-link plakken als de bron weergave in je browser toestaat.</p>
     <h3>Privacy en bronnen</h3>
-    <p>Alleen als je een voorkeur opslaat, bewaart Livekamer de profielnaam met je spelerkeuze in deze browser. Vul de naam opnieuw in en kies <b>Voorkeur wissen</b> om die te verwijderen.</p>
+    <p>De optionele uitbreiding bewaart de meldingsstatus lokaal. Als je een voorkeur opslaat, bewaart Livekamer de profielnaam met je spelerkeuze in deze browser. Vul de naam opnieuw in en kies <b>Voorkeur wissen</b> om die te verwijderen.</p>
     <p>De gekozen speler ontvangt de gebruikersnaam van de maker. De internationale lijst komt apart van Tik.Tools. Bij een rechtstreekse MultiStream-link blijft deze lijst uitgeschakeld. Je TikTok-login en de overige delen van een geplakte profiellink blijven buiten de aanvraag. Bij Tik.Tools kan Livekamer de link twee minuten in dit tabblad hergebruiken. MultiStream heeft een eigen interface en kan kanaalvoorkeuren opslaan. Aanbieders kunnen je verbinding registreren. Volledige anonimiteit is niet gegarandeerd.</p>
     <p>Externe links openen andere websites die je bestaande aanmelding kunnen gebruiken.</p>
   </dialog>
+  <script src="live-alerts.js?v=1"></script>
 </body>
 </html>
