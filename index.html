@@ -15,6 +15,28 @@
   <script defer src="public-live.js?v=20"></script>
   <script defer src="playback.js?v=20"></script>
   <script defer src="browser.js?v=21"></script>
+  <style>
+    .rec-row{display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:10px 16px;border-top:1px solid var(--edge);font-size:13px;color:var(--muted)}
+    .rec-row a{color:var(--aqua);overflow-wrap:anywhere;display:block;flex:1}
+    .rec-row button:hover{color:white}
+    #record-live{border:1px solid #ff3d6155;border-radius:9px;padding:7px 12px;color:white;font-weight:600;background:#ff3d6115}
+    #record-live:before{content:"";width:10px;height:10px;border-radius:50%;background:var(--pink)}
+    #record-live[aria-pressed=true]{background:#bd2044}
+    #record-live[aria-pressed=true]:before{border-radius:2px;background:white}
+    #rec-time{font-variant-numeric:tabular-nums;color:white}
+    .browse .tabs{gap:10px;padding:0 12px}
+    .browse .tabs button{flex:auto;font-size:13px;gap:5px}
+    .chat-open #channels,.chat-open .list-foot,.chat-open .tabs button:not(#chat-tab):after{display:none}
+    .chat-open .tabs button:not(#chat-tab),.chat-open .tabs button .icon{color:var(--muted)}
+    #live-chat{display:flex;flex-direction:column;flex:1;min-height:0;font-size:13px;color:var(--muted)}
+    #chat-name{padding:12px 15px;color:var(--aqua)}
+    #chat-body{flex:1;position:relative;padding:0 15px;min-height:190px}
+    #chat-body iframe{position:absolute;inset:0;width:100%;height:100%;border:0;color-scheme:normal}
+    #live-chat small{padding:10px 15px;border-top:1px solid var(--edge);font-size:12px}
+    @media(max-width:850px){#chat-body{min-height:315px}}
+    @media(max-width:360px){.browse .tabs .icon{display:none}}
+  </style>
+  <script defer src="record-chat.js?v=1"></script>
 </head>
 <body>
   <svg width="0" height="0" aria-hidden="true" style="position:absolute">
@@ -131,6 +153,11 @@
             <button id="full" type="button" disabled aria-label="Volledig scherm" title="Volledig scherm"><svg class="icon" aria-hidden="true"><use href="#i-full"/></svg></button>
           </div>
         </div>
+        <div class="rec-row">
+          <button type="button" id="record-live" aria-pressed="false" disabled>Opnemen</button>
+          <span id="rec-time"></span><span id="rec-note" role="status"></span>
+        </div>
+        <div id="recordings" aria-live="polite"></div>
         <div id="details" hidden>
           <div class="identity"><b id="name"></b><span id="title"></span></div>
           <div class="metrics"><span id="viewers"></span><span id="start"></span><span id="resolution"></span></div>
@@ -140,6 +167,12 @@
         <div class="tabs">
           <button type="button" id="live-tab" aria-pressed="true"><svg class="icon" aria-hidden="true"><use href="#i-radio"/></svg> Nu live</button>
           <button type="button" id="fav-tab" aria-pressed="false"><svg class="icon" aria-hidden="true"><use href="#i-star"/></svg> Favorieten</button>
+          <button type="button" id="chat-tab" aria-pressed="false">Chat</button>
+        </div>
+        <div id="live-chat" hidden>
+          <b id="chat-name">Livechat</b>
+          <div id="chat-body"></div>
+          <small>Via Colin Horn · Alleen lezen. Geen berichten? De chat kan stil of tijdelijk onbereikbaar zijn.</small>
         </div>
         <div id="channels" tabindex="0" aria-label="Kanalen"></div>
         <div class="list-foot"><span id="list-note" role="status"></span><button type="button" id="reload" aria-label="Lijst vernieuwen" title="Lijst vernieuwen"><svg class="icon" aria-hidden="true"><use href="#i-reload"/></svg></button></div>
