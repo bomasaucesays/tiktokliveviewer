@@ -202,36 +202,54 @@
       <div style="display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:10px;font-size:.88rem">
         <span>Extern kijken</span>
         <button type="button" class="secondary" id="open-exporter">TikExporter ↗</button>
-        <button type="button" class="secondary" id="copy-handle">Naam kopiëren</button>
-        <a class="text-button" style="color:inherit" href="https://tokghost.com/tiktok-live-viewer/" target="_blank" rel="noopener noreferrer">TokGhost ↗</a>
-        <span role="status" id="viewer-feedback">Plak de naam bij TokGhost.</span>
+        <button type="button" class="secondary" id="copy-handle">Naam kopiëren en TokGhost openen ↗</button>
+        <span role="status" id="viewer-feedback" style="flex-basis:100%;color:var(--muted)">TikExporter opent het profiel. Plak bij TokGhost de gekopieerde naam en kies View live.</span>
+        <a id="ghost-manual" href="https://tokghost.com/tiktok-live-viewer/" target="_blank" rel="noopener noreferrer" hidden>TokGhost openen ↗</a>
       </div>
       <script>
       (() => {
-        const input = document.getElementById("stream-url");
-        const note = document.getElementById("viewer-feedback");
+        const by = id => document.getElementById(id);
+        const input = by("stream-url"), note = by("viewer-feedback"), manual = by("ghost-manual");
+        const initial = note.textContent;
+        let action = 0;
+        function resetNote() {
+          action++;
+          note.textContent = initial;
+          manual.hidden = true;
+        }
         function handle() {
+          resetNote();
           try {
-            const name = window.LiveSource.classifySource(input.value, document.getElementById("stream-format").value, false).name;
-            if (/^[a-z0-9._]{1,24}$/i.test(name || "")) return name;
+            const target = window.LiveSource.classifySource(input.value);
+            if (target.type === "tiktok") return target.name;
           } catch {}
-          note.textContent = "Vul eerst een gebruikersnaam of TikTok-profiellink in.";
+          note.textContent = "Vul eerst een gebruikersnaam of een volledige TikTok-profiellink in.";
           input.focus();
         }
-        input.addEventListener("input", () => note.textContent = "Plak de naam bij TokGhost.");
-        document.getElementById("open-exporter").onclick = () => {
-          const name = handle();
-          if (name) window.open("https://tikexporter.com/@" + encodeURIComponent(name) + "/live", "_blank", "noopener,noreferrer");
-        };
-        document.getElementById("copy-handle").onclick = async () => {
+        input.addEventListener("input", resetNote);
+        by("clear").addEventListener("click", resetNote);
+        by("paste").addEventListener("click", resetNote);
+        by("open-exporter").onclick = () => {
           const name = handle();
           if (!name) return;
+          window.open("https://tikexporter.com/@" + encodeURIComponent(name) + "/live", "_blank", "noopener,noreferrer");
+        };
+        by("copy-handle").onclick = async () => {
+          const name = handle();
+          if (!name) return;
+          const token = action, value = input.value;
           try {
             await navigator.clipboard.writeText(name);
-            note.textContent = "@" + name + " gekopieerd. Open TokGhost en druk op Ctrl+V.";
           } catch {
-            note.textContent = "Kopieer deze naam voor TokGhost: " + name;
+            if (token !== action || input.value !== value) return;
+            note.textContent = "Kopieer @" + name + " handmatig en plak de naam bij TokGhost.";
+            manual.hidden = false;
+            return;
           }
+          if (token !== action || input.value !== value) return;
+          note.textContent = "@" + name + " gekopieerd. Plak de naam bij TokGhost en kies View live.";
+          manual.hidden = false;
+          manual.click();
         };
       })();
       </script>
@@ -302,6 +320,8 @@
     <h2 id="help-title">Hoe werkt Livekamer?</h2>
     <h3>Een LIVE zoeken</h3>
     <p>Vul een naam, @naam of volledige TikTok-profiel- of LIVE-link in. Klik op <b>LIVE bekijken</b>. Zonder opgeslagen voorkeur opent MultiStream. Klik zo nodig op <b>Enter</b> of op afspelen. Met <b>Stop</b> sluit je de hele speler.</p>
+    <h3>Extern kijken</h3>
+    <p>Vul een profiel in en klik op TikExporter om de LIVE-pagina in een nieuw tabblad te openen. De knop voor TokGhost kopieert de profielnaam naar je klembord. Plak die naam bij TokGhost en kies <b>View live</b>. Als je browser het tabblad blokkeert, klik je op <b>TokGhost openen</b>.</p>
     <h3>Welke speler?</h3>
     <p>Met <b>Hondje Woef</b> open je de LIVE en bijbehorende chat van de maker. Deze dienst kan sessies en kijkersactiviteit bijhouden. Blijft de speler leeg? Kies <b>Open apart</b> om in dit tabblad naar de dienst te gaan.</p>
     <p>MultiStream zoekt de maker zelf op en heeft geen Tik.Tools-opzoeking nodig. De TikTok-ondersteuning is experimenteel. MultiStream kan het aantal nieuwe zoekopdrachten beperken. De status van de uitzending zie je in de speler.</p>
