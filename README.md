@@ -1,6 +1,6 @@
 # Livekamer
 
-[Open Livekamer](https://verdanskio.github.io/tiktokliveviewer/)
+[Open Livekamer](https://bomasaucesays.github.io/tiktokliveviewer/)
 
 ## Een openbare uitzending bekijken
 
