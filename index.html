@@ -37,6 +37,23 @@
     @media(max-width:360px){.browse .tabs .icon{display:none}}
   </style>
   <script defer src="record-chat.js?v=1"></script>
+<style>
+    .layout.vertical{justify-content:center;grid-template-columns:minmax(0,var(--frame-width)) clamp(315px,31%,370px)}
+    .vertical .screen[data-state="video"]{width:100%;height:auto;min-height:0;aspect-ratio:var(--frame-ratio);background:black}
+    .vertical .controls{padding:6px 10px;height:auto;min-height:48px;flex-wrap:wrap;gap:4px}
+    .vertical .quality select{max-width:115px}
+    .vertical #stop span,.vertical #type{display:none}
+    .vertical .end{gap:0}
+    .vertical .rec-row,.vertical #details{padding:10px 12px}
+    #framing{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;padding:7px 12px;border-top:1px solid var(--edge);font-size:13px;color:var(--muted)}
+    #framing select,#framing button{color:white;border-radius:7px;background:#282935;padding:6px 9px}
+    #framing select{max-width:100%}
+    #crop-tools{display:flex;gap:6px}
+    @media(max-width:810px){.layout.vertical{grid-template-columns:minmax(0, min(100%, max(360px,var(--frame-width))))}
+      .vertical .screen[data-state="video"]{max-width:var(--frame-width);margin:auto}
+    }
+    .vertical .screen:fullscreen #video{inset:0;width:100%;height:100%;object-fit:contain}
+  </style>
 </head>
 <body>
   <svg width="0" height="0" aria-hidden="true" style="position:absolute">
@@ -153,6 +170,13 @@
             <button id="full" type="button" disabled aria-label="Volledig scherm" title="Volledig scherm"><svg class="icon" aria-hidden="true"><use href="#i-full"/></svg></button>
           </div>
         </div>
+        <div id="framing" hidden>
+          <select id="frame-mode" aria-label="Beelduitsnede">
+            <option value="auto">Automatisch passen</option><option value="original">Origineel</option>
+            <option value="left">Zoom links</option><option value="center">Zoom midden</option><option value="right">Zoom rechts</option>
+          </select>
+          <div id="crop-tools" hidden><button type="button" id="crop-pause">Pauze</button><button type="button" id="crop-sound">Geluid aan</button></div>
+        </div>
         <div class="rec-row">
           <button type="button" id="record-live" aria-pressed="false" disabled>Opnemen</button>
           <span id="rec-time"></span><span id="rec-note" role="status"></span>
@@ -199,5 +223,105 @@
   <div id="notifications" aria-live="assertive" aria-relevant="additions"></div>
   <script src="live-monitor.js?v=1"></script>
   <script src="live-alerts.js?v=22"></script>
+  <script>
+(() => {
+  const byId = id => document.getElementById(id);
+  const video = byId("video"), stage = byId("screen"), grid = stage.closest(".layout");
+  const mode = byId("frame-mode"), tools = byId("crop-tools");
+  const probe = document.createElement("canvas");
+  const ctx = probe.getContext("2d",{willReadFrequently:true});
+  let detected, previous, timer, passes = 0;
+  // Measure broad, continuous areas of picture, ignoring isolated logos in black margins.
+  function bounds(data,w,h) {
+    const rows = new Array(h).fill(0), cols = new Array(w).fill(0);
+    for(let i=0;i<w*h;i++){
+      const j=i*4;
+      if(Math.max(data[j],data[j+1],data[j+2])>28){rows[Math.floor(i/w)]++;cols[i%w]++;}
+    }
+    function band(line,limit) {
+      let start=-1,end=-1;
+      for(let i=0;i<line.length-2;i++){
+        if(Math.min(line[i],line[i+1],line[i+2])>limit){
+          if(start<0) start=i;
+          end=i+3;
+        }
+      }
+      return [start,end];
+    }
+    const [l,r]=band(cols,h*.085), [t,b]=band(rows,w*.085);
+    if(l<0 || t<0 || r-l<w*.26 || b-t<h*.28) return null;
+    const ratio=(r-l)/(b-t);
+    if(ratio<.36 || ratio>.94 || ((r-l)>w*.91 && (b-t)>h*.91)) return null;
+    return [Math.max(0,l-1)/w,Math.max(0,t-1)/h,Math.min(w,r+1)/w,Math.min(h,b+1)/h];
+  }
+  function fit() {
+    const ratio=video.videoWidth/video.videoHeight;
+    const active=stage.dataset.state==="video" && !video.hidden && ratio>0 && isFinite(ratio);
+    const crop=active && (mode.value==="auto" ? detected : mode.value==="left" ? [0,.25,.5,.75] :
+      mode.value==="right" ? [.5,.25,1,.75] : mode.value==="center" ? [.25,.25,.75,.75] : null);
+    const [x,y,r,b]=crop || [0,0,1,1];
+    const aspect=ratio*(r-x)/(b-y);
+    const vertical=active && aspect<1;
+    grid.classList.toggle("vertical",vertical);
+    byId("framing").hidden=!active || ratio>=1;
+    if(vertical){
+      grid.style.setProperty("--frame-width","clamp(280px,"+(aspect*78)+"svh,520px)");
+      grid.style.setProperty("--frame-ratio",String(aspect));
+    }
+    const zoom=!!crop && vertical && document.fullscreenElement!==video && !video.webkitDisplayingFullscreen;
+    tools.hidden=!zoom;
+    video.controls=!zoom;
+    Object.assign(video.style,{
+      width:zoom?100/(r-x)+"%":"",
+      height:zoom?100/(b-y)+"%":"",
+      left:zoom?-100*x/(r-x)+"%":"",
+      top:zoom?-100*y/(b-y)+"%":""
+    });
+  }
+  function inspect(){
+    if(video.paused || video.readyState<2 || video.videoWidth>=video.videoHeight || mode.value!=="auto") return;
+    try{
+      const h=probe.height=192, w=probe.width=Math.max(1,Math.round(h*video.videoWidth/video.videoHeight));
+      ctx.drawImage(video,0,0,w,h);
+      const box=bounds(ctx.getImageData(0,0,w,h).data,w,h);
+      if(previous && box && box.every((n,i)=>Math.abs(n-previous[i])<.035)){
+        if(!detected || box.some((n,i)=>Math.abs(n-detected[i])>.035)){
+          detected=box.map((n,i)=>i<2?Math.min(n,previous[i]):Math.max(n,previous[i]));
+          fit();
+        }
+      } else if(!box && !previous && detected){ detected=null;fit(); }
+      previous=box;
+      timer=setTimeout(inspect,++passes<4?550:3500);
+    } catch { /* Cross-origin video retains its natural aspect ratio. */ }
+  }
+  function start(){
+    clearTimeout(timer);
+    passes=0;
+    fit();
+    inspect();
+  }
+  function reset(){
+    clearTimeout(timer);
+    previous=detected=null;
+    mode.value="auto";
+    fit();
+  }
+  mode.onchange=start;
+  video.addEventListener("emptied",reset);
+  video.addEventListener("resize",()=>{previous=detected=null;start();});
+  video.addEventListener("playing",start);
+  new MutationObserver(fit).observe(stage,{attributes:true,attributeFilter:["data-state"]});
+  document.addEventListener("fullscreenchange",fit);
+  const pause=byId("crop-pause"), sound=byId("crop-sound");
+  function labels(){
+    pause.textContent=video.paused?"Afspelen":"Pauze";
+    sound.textContent=video.muted?"Geluid aan":"Dempen";
+  }
+  pause.onclick=()=>video.paused?video.play().catch(labels):video.pause();
+  sound.onclick=()=>{video.muted=!video.muted;};
+  for(const event of ["play","pause","volumechange"]) video.addEventListener(event,labels);
+  labels();
+})();
+  </script>
 </body>
 </html>
