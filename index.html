@@ -50,6 +50,42 @@
         <span id="provider-hint">MultiStream · Gratis</span>
         <button type="button" class="text-button" id="remember-tools" hidden>Onthoud Tik.Tools voor dit profiel</button>
       </div>
+      <div style="display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:10px;font-size:.88rem">
+        <span>Extern kijken</span>
+        <button type="button" class="secondary" id="open-exporter">TikExporter ↗</button>
+        <button type="button" class="secondary" id="copy-handle">Naam kopiëren</button>
+        <a class="text-button" style="color:inherit" href="https://tokghost.com/tiktok-live-viewer/" target="_blank" rel="noopener noreferrer">TokGhost ↗</a>
+        <span role="status" id="viewer-feedback">Plak de naam bij TokGhost.</span>
+      </div>
+      <script>
+      (() => {
+        const input = document.getElementById("stream-url");
+        const note = document.getElementById("viewer-feedback");
+        function handle() {
+          try {
+            const name = window.LiveSource.classifySource(input.value, document.getElementById("stream-format").value, false).name;
+            if (/^[a-z0-9._]{1,24}$/i.test(name || "")) return name;
+          } catch {}
+          note.textContent = "Vul eerst een gebruikersnaam of TikTok-profiellink in.";
+          input.focus();
+        }
+        input.addEventListener("input", () => note.textContent = "Plak de naam bij TokGhost.");
+        document.getElementById("open-exporter").onclick = () => {
+          const name = handle();
+          if (name) window.open("https://tikexporter.com/@" + encodeURIComponent(name) + "/live", "_blank", "noopener,noreferrer");
+        };
+        document.getElementById("copy-handle").onclick = async () => {
+          const name = handle();
+          if (!name) return;
+          try {
+            await navigator.clipboard.writeText(name);
+            note.textContent = "@" + name + " gekopieerd. Open TokGhost en druk op Ctrl+V.";
+          } catch {
+            note.textContent = "Kopieer deze naam voor TokGhost: " + name;
+          }
+        };
+      })();
+      </script>
       <p id="input-message" role="alert" hidden></p>
     </form>
     <div class="layout" id="stage">
