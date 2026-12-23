@@ -186,3 +186,22 @@ dialog p{font-size:14px;color:#c9cbd7;margin-bottom:8px;line-height:1.6}
   .controls{height:51px}
 }
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+
+#live-alerts #monitor-enable{padding:7px 12px;border:1px solid #62e2d490;border-radius:9px;color:var(--aqua);text-decoration:none;font-weight:650}
+#live-alerts #monitor-enable:hover{background:#61deda17}
+#watch-guide summary,#extension-guide summary{cursor:pointer}
+#watch-guide p{font-size:14px;line-height:1.55;margin:10px 0}
+#watch-guide #monitor-permission{color:#c3c6d6}
+#extension-guide{font-size:13px;margin:12px 0}
+#live-alerts #alert-list .onair{background:#ff345d;color:white}
+#live-alerts #alert-list button:not(.onair){text-decoration:none}
+#live-alerts #alert-list button:hover{text-decoration:underline}
+#notifications{position:fixed;inset:auto 20px 20px auto;display:grid;gap:12px;z-index:90;pointer-events:none;width:min(385px,calc(100vw - 40px));max-height:86vh}
+.live-notice{display:flex;align-items:flex-start;gap:12px;background:#1a1b27;color:white;border:1px solid #444557;border-left:4px solid var(--pink);border-radius:14px;box-shadow:0 12px 36px #0007;padding:18px 14px 18px 18px;pointer-events:auto;font-size:14px}
+.live-notice.test{border-left-color:var(--aqua)}
+.live-notice>div{flex:1;min-width:0;overflow-wrap:anywhere}
+.live-notice strong{display:block;font-size:17px}
+.live-notice span{display:block;color:#c5c6d3;font-size:13px;margin-top:3px}
+.live-notice button{color:var(--aqua);font-weight:600;margin-top:10px}
+.live-notice button.dismiss{margin:0;color:#dddfea;font:24px/1 system-ui;padding:0 4px}
+@media(max-width:560px){#notifications{inset:auto 12px 12px;width:auto}#live-alerts{gap:4px 12px}#alert-info{flex-basis:100%;text-align:center}}

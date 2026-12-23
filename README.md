@@ -18,12 +18,20 @@ De openbare kanalenlijst en de profielopzoeking gebruiken [Tik.Tools](https://ti
 
 Livekamer bewaart alleen zelf gekozen favorieten en optionele instellingen voor meldingen op dit apparaat. De site koppelt geen TikTok-account aan de speler. Externe diensten kunnen verbindingen registreren. Volledige anonimiteit is niet gegarandeerd. Eerdere bladwijzers met een spelernaam vullen alleen het profiel in. Ook `#@demo` start geen opzoeking tot je op **Bekijk LIVE** klikt.
 
+## Schermmeldingen
+
+Met een adres dat eindigt op `#meldingen/naam1,naam2` kun je twee profielen instellen. Kies **Schermmeldingen aan**. De twee namen blijven op dit apparaat bewaard en zijn geen onderdeel van de openbare broncode. Livekamer gebruikt de openbare status van Tik.Tools. Er wordt geen uitzending gestart. Een sessienummer zonder positieve LIVE-status geeft geen melding.
+
+Houd de pagina open. Livekamer controleert beide namen na elkaar om de vijf minuten. Een nieuwe uitzending geeft een melding op de pagina en, als de browser dat toestaat, op het bureaublad. Via **Meldingsinstellingen** kun je een testmelding tonen of de controle pauzeren. **Meldingen uit** verwijdert de twee namen en stopt de controle in deze browser. De optionele uitbreiding heeft voorrang als die actief is.
+
+De bron kan een uitzending missen of met vertraging melden. Een fout, een opzoeklimiet en een gedempt of slapend tabblad kunnen de controle vertragen. Een ontbrekende bevestiging is geen bewijs dat een maker offline is.
+
 ## GitHub Pages
 
-Publiceer de hoofdmap met `index.html`, `browser.css`, `browser.js`, `live-alerts.js`, `public-live.js`, `playback.js`, `testbeeld.flv` en `.nojekyll`. De browser gebruikt mpegts.js, hls.js en dash.js via jsDelivr. Voer de gesimuleerde tests uit met Node.js 22 of hoger.
+Publiceer de hoofdmap met `index.html`, `browser.css`, `browser.js`, `live-alerts.js`, `live-monitor.js`, `public-live.js`, `playback.js`, `testbeeld.flv` en `.nojekyll`. De browser gebruikt mpegts.js, hls.js en dash.js via jsDelivr. Voer de gesimuleerde tests uit met Node.js 22 of hoger.
 
 ```sh
-node --test test_browser.js test_playback.js
+node --test test_browser.js test_playback.js test_monitor.js
 ```
 
 # Optionele lokale versie

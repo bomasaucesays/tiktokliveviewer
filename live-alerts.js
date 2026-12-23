@@ -78,30 +78,5 @@ const links=names.map(n=>{
   };
   list.append(a);return a;
 });
-function draw(){
-  if(bar.hidden)return;
-  let state;
-  try{state=JSON.parse(bar.dataset.monitor);}catch{}
-  control.hidden=!state;
-  control.textContent=state?.enabled?"Controle stoppen":"Controle starten";
-  guide.hidden=!!state;
-  let updates=0,ambiguous=0;
-  names.forEach((name,i)=>{
-    const row=state?.rows?.find?.(r=>r[0]===name);
-    const fresh=state?.enabled&&row?.[2]>Date.now()-390000;
-    const live=fresh&&row[1]==="live";
-    if(fresh)updates++;
-    if(fresh&&row[1]==="unknown")ambiguous++;
-    const link=links[i];
-    link.className=live?"onair":"";
-    const text=(live?"● ":"")+"@"+name+(live?" is LIVE · Invullen":" · Invullen");
-    if(link.textContent!==text)link.textContent=text;
-    link.title=fresh?(live?"LIVE":row[1]==="unknown"?"Status onbekend":"Geen LIVE bevestigd")+" om "+new Date(row[2]).toLocaleTimeString("nl-BE",{hour:"2-digit",minute:"2-digit"}):"Gebruikersnaam invullen zonder de LIVE te openen";
-  });
-  const note=!state?"Automatische controle vereist de uitbreiding":!state.enabled?"Controle uit":updates<2?"Wachten op TikTok · "+updates+"/2 gecontroleerd":ambiguous?"Status deels of volledig onbekend":"Beide profielen gecontroleerd · elke 5 min";
-  if(info.textContent!==note)info.textContent=note;
-}
-bar.addEventListener("livekamer-update",draw);
-document.addEventListener("visibilitychange",draw);
-setInterval(draw,30000);draw();
+window.LiveMonitor.mount({bar,info,links,names,control,save,key});
 })();
