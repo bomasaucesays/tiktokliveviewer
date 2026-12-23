@@ -86,6 +86,11 @@ function variants(stream) {
   }
   // Prefer one consistent set of qualities to duplicate FLV-only aliases.
   const hls=sources.filter(s=>s.type==="hls");
+  for (const candidate of hls) {
+    if (candidate.fallback) continue;
+    const match=sources.find(s=>s.type==="flv" && s.label===candidate.label);
+    if (match) candidate.fallback={type:"flv",url:match.url};
+  }
   return (hls.length?hls:sources).slice(0,12);
 }
 
@@ -173,16 +178,18 @@ function publicRoom(room, name, listing=false) {
     return null;
   }
   const age = flag("age_restricted","is_age_restricted","ageRestricted","isAgeRestricted");
-  if (age || flag("is_private","private","isPrivate","is_restricted","isRestricted","login_required","subscriber_only","sub_only")) {
+  if (age || flag("is_private","private","isPrivate","is_restricted","isRestricted","login_required","subscriber_only","sub_only","requires_login","requiresLogin","subscribers_only","isPrivateRoom","restricted","isSubscriberOnly","isSubOnly")) {
     throw new LiveError("restricted",age ? "Voor deze LIVE geldt een leeftijdsgrens." : "Deze uitzending is niet vrij toegankelijk.");
   }
   if ([4,"4"].includes(room.status)) throw new LiveError("ended","Deze LIVE is afgelopen.");
-  if (flag("alive")===false && room.status==null && flag("isLive")!==true) {
+  const signals = ["alive","isLive","is_live"].map(k=>flag(k));
+  if (signals.includes(true) && signals.includes(false)) throw new LiveError("unknown","De bron geeft tegenstrijdige informatie.");
+  if (signals.includes(false) && (room.status==null || room.status==="offline")) {
     throw new LiveError("offline","@"+name+" is volgens Tik.Tools momenteel niet live.");
   }
   if ((room.status!=null && ![2,"2","live","LIVE"].includes(room.status)) ||
-      flag("isLive")===false || flag("alive")===false ||
-      (!listing && room.status==null && flag("alive")!==true && flag("isLive")!==true)) {
+      signals.includes(false) ||
+      (!listing && room.status==null && !signals.includes(true))) {
     throw new LiveError("unknown","Er is geen actieve LIVE bevestigd.");
   }
   if (flag("stream_verified")===false) throw new LiveError("unavailable","Tik.Tools kon de stream niet bevestigen. Probeer het straks opnieuw.");
@@ -199,7 +206,9 @@ function publicRoom(room, name, listing=false) {
 }
 function parseRoom(payload,name) {
   if (!Number.isInteger(payload?.status_code)) throw new LiveError("invalid","Tik.Tools gaf geen leesbare LIVE-gegevens terug.");
-  if (payload.status_code!==0) throw new LiveError("denied","Tik.Tools heeft voor dit profiel geen openbare LIVE vrijgegeven.");
+  if ([401,403].includes(payload.status_code)) throw new LiveError("denied","De zoekdienst geeft geen toegang tot deze LIVE.");
+  if (payload.status_code===429) throw rateLimit(Number(payload.retry_after));
+  if (payload.status_code!==0) throw new LiveError("unknown","De zoekdienst kon de LIVE-status niet vaststellen.");
   if (!payload.data || typeof payload.data!=="object") throw new LiveError("unknown","Er zijn geen bevestigde LIVE-gegevens voor deze naam.");
   return publicRoom(payload.data,name);
 }
@@ -247,12 +256,6 @@ function directory(request=fetch,now=Date.now) {
   return {load,match:name=>now()<expires?rows.find(row=>row.name.toLowerCase()===name.toLowerCase()):undefined,
     get fresh(){return now()<expires;}};
 }
-// Only allow MultiStream's public TikTok sharing route. Never load a supplied
-// URL directly into the frame or forward parameters from the pasted link.
-function multiStreamUrl(name) {
-  if (!validHandle(name)) throw new LiveError("invalid","Ongeldige gebruikersnaam.");
-  return "https://multistream.cc/tt:"+encodeURIComponent(name);
-}
-const LiveSource={multiStreamUrl,classifySource,parseRoom,variants,lookupTikTokLive,parseTicker,directory,recentRooms};
+const LiveSource={classifySource,parseRoom,variants,lookupTikTokLive,parseTicker,directory,recentRooms};
 if (typeof module!=="undefined") module.exports=LiveSource;
 if (typeof window!=="undefined") window.LiveSource=LiveSource;

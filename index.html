@@ -5,29 +5,48 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="color-scheme" content="dark">
   <meta name="referrer" content="no-referrer">
-  <title>Livekamer — TikTok LIVE kijken</title>
-  <link rel="stylesheet" href="styles.css">
-  <link rel="stylesheet" href="browser.css?v=12">
+  <meta name="description" content="Bekijk openbare TikTok LIVE-uitzendingen of open een directe videolink in Livekamer.">
+  <title>Livekamer · TikTok LIVE kijken</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='9' fill='%23ff355e'/%3E%3Cpath d='M11 8v16l13-8z' fill='white'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="browser.css?v=20">
+  <script defer src="https://cdn.jsdelivr.net/npm/mpegts.js@1.8.2/dist/mpegts.min.js" crossorigin="anonymous"></script>
   <script defer src="https://cdn.jsdelivr.net/npm/hls.js@1.5.18/dist/hls.min.js" crossorigin="anonymous"></script>
   <script defer src="https://cdn.jsdelivr.net/npm/dashjs@4.7.4/dist/dash.all.min.js" crossorigin="anonymous"></script>
-  <script defer src="https://cdn.jsdelivr.net/npm/mpegts.js@1.8.2/dist/mpegts.min.js" crossorigin="anonymous"></script>
-  <script defer src="public-live.js?v=12"></script>
-  <script defer src="playback.js?v=12"></script>
-  <script defer src="browser.js?v=12"></script>
+  <script defer src="public-live.js?v=20"></script>
+  <script defer src="playback.js?v=20"></script>
+  <script defer src="browser.js?v=20"></script>
 </head>
 <body>
+  <svg width="0" height="0" aria-hidden="true" style="position:absolute">
+    <symbol id="i-play" viewBox="0 0 24 24"><path fill="currentColor" stroke="none" d="M6 4.8a1.5 1.5 0 0 1 2.25-1.3l12 7.2a1.5 1.5 0 0 1 0 2.6l-12 7.2A1.5 1.5 0 0 1 6 19.2Z"/></symbol>
+    <symbol id="i-help" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9.3 9a2.8 2.8 0 1 1 4.3 2.4c-1.2.7-1.6 1-1.6 2.1M12 17h.01"/></symbol>
+    <symbol id="i-paste" viewBox="0 0 24 24"><rect x="8" y="2.8" width="8" height="4.3" rx="1.5"/><path d="M8 5H6a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-2M9 12h6m-6 4h4"/></symbol>
+    <symbol id="i-star" viewBox="0 0 24 24"><path d="m12 2.6 3.04 6.05 6.68 1-4.85 4.72L18 21l-6-3.13L6 21l1.13-6.63-4.85-4.72 6.68-1Z"/></symbol>
+    <symbol id="i-close" viewBox="0 0 24 24"><path d="m6 6 12 12M6 18 18 6"/></symbol>
+    <symbol id="i-eye" viewBox="0 0 24 24"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></symbol>
+    <symbol id="i-reload" viewBox="0 0 24 24"><path d="M20 5v5h-5m5 0a8.3 8.3 0 1 0-.8 6"/></symbol>
+    <symbol id="i-full" viewBox="0 0 24 24"><path d="M9 4H4v5m11-5h5v5M4 15v5h5m6 0h5v-5"/></symbol>
+    <symbol id="i-stop" viewBox="0 0 24 24"><rect fill="currentColor" stroke="none" x="5" y="5" width="14" height="14" rx="2.5"/></symbol>
+    <symbol id="i-arrow" viewBox="0 0 24 24"><path d="M6 18 18 6M7 6h11v11"/></symbol>
+    <symbol id="i-link" viewBox="0 0 24 24"><path d="M10 14 14 10m-3-3 2-2a4.25 4.25 0 1 1 6 6l-2 2m-4 4-2 2a4.25 4.25 0 1 1-6-6l2-2"/></symbol>
+    <symbol id="i-radio" viewBox="0 0 24 24"><circle cx="12" cy="12" r="2" fill="currentColor"/><path d="M7.8 7.7a6 6 0 0 0 0 8.6m8.4-8.6a6 6 0 0 1 0 8.6M5 5a10 10 0 0 0 0 14M19 5a10 10 0 0 1 0 14"/></symbol>
+    <symbol id="i-down" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
+    <symbol id="i-check" viewBox="0 0 24 24"><path d="m5 12 4 4L19 6"/></symbol>
+    <symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 2 4 5v6c0 5 4 8.5 8 11 4-2.5 8-6 8-11V5Z"/><path d="m8.5 11.5 2.5 2.6 4.5-5"/></symbol>
+    <symbol id="i-bars" viewBox="0 0 24 24"><path d="M3 19V9h4v10Zm7 0V4h4v15Zm7 0v-7h4v7Z"/></symbol>
+  </svg>
   <style>
     #live-alerts{position:sticky;top:0;z-index:20;background:#141829;color:#e9ecff;border-bottom:1px solid #343953;font:500 14px/1.45 system-ui;padding:9px 4%;display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:8px 16px}
     #live-alerts[hidden],#live-alerts [hidden]{display:none!important}
     #live-alerts button{font:inherit;color:inherit;cursor:pointer;background:transparent;border:0;text-decoration:underline;padding:4px}
-    #live-alerts .onair{display:inline-block;background:#50efd0;color:#092322;border-radius:20px;text-decoration:none;padding:7px 14px;font-weight:700;overflow-wrap:anywhere}
+    #live-alerts .onair{display:inline-block;background:#72ebde;color:#092322;border-radius:20px;text-decoration:none;padding:7px 14px;font-weight:700;overflow-wrap:anywhere}
     #alert-list{display:contents}
-    #live-alerts #alert-list button:not(.onair),#watch-guide summary{color:#65f0d7;cursor:pointer;font-weight:600;overflow-wrap:anywhere}
+    #live-alerts #alert-list button:not(.onair),#watch-guide summary{color:#72ebde;cursor:pointer;font-weight:600;overflow-wrap:anywhere}
     #alert-info{color:#c6cbe2;font-size:12px}
     #watch-guide[open]{flex-basis:100%;margin:auto;max-width:780px}
     #watch-guide ol{padding-left:22px;line-height:1.55}
     #watch-guide li{margin:6px 0}
-    #live-alerts #download-watch,#live-alerts #watch-control{background:#50efd0;color:#092322;border-radius:20px;text-decoration:none;padding:7px 14px;font-weight:700}
+    #live-alerts #download-watch,#live-alerts #watch-control{background:#72ebde;color:#092322;border-radius:20px;text-decoration:none;padding:7px 14px;font-weight:700}
     @media(max-width:720px){#live-alerts:has(details[open]){position:relative}#live-alerts{gap:6px 12px;font-size:13px}}
   </style>
   <aside id="live-alerts" hidden aria-label="LIVE-meldingen">
@@ -38,7 +57,7 @@
       <summary>LIVE-meldingen instellen</summary>
       <ol>
         <li>Gebruik een apart browserprofiel in Brave, Chrome of Edge zonder TikTok-login als je geen profielbezoeken aan je account wilt koppelen. Afgeschermde LIVE’s kunnen dan ontbreken.</li>
-        <li>Download en pak de ZIP uit. Bewaar de map. De twee profielnamen staan in je eigen download.</li>
+        <li>Download en pak de ZIP uit. Bewaar de map. Je download bevat de twee profielnamen.</li>
         <li>Ga naar <code>brave://extensions</code>, <code>chrome://extensions</code> of <code>edge://extensions</code>. Schakel de ontwikkelaarsmodus in en kies <b>Uitgepakte extensie laden</b>. Selecteer de map met manifest.json.</li>
         <li>Vernieuw Livekamer en kies <b>Controle starten</b>. Laat de browser en twee controletabbladen open. Sta systeemmeldingen toe.</li>
       </ol>
@@ -48,188 +67,93 @@
     <button id="alert-save" type="button">Onthoud op dit apparaat</button>
     <button id="alert-stop" type="button">Meldingen uit</button>
   </aside>
-  <header class="topbar">
-    <a class="brand" href="./"><span class="brand-mark" aria-hidden="true"><span></span></span>Livekamer</a>
-    <nav aria-label="Meer informatie">
-      <a class="ranking" href="https://toktokdata.live/rankings/be/popular-live" target="_blank" rel="noopener noreferrer"><i aria-hidden="true"></i>Belgische ranglijst <span aria-hidden="true">↗</span></a>
-      <button id="info" type="button" aria-label="Hulp"><b aria-hidden="true">?</b><span>Hulp</span></button>
-    </nav>
+
+  <header>
+    <div class="wrap top">
+      <a class="brand" href="./" aria-label="Livekamer startpagina">
+        <svg width="38" height="36" viewBox="0 0 40 36" aria-hidden="true" fill="none">
+          <g stroke-width="4" stroke-linecap="round"><path stroke="#5fe4e4" d="M3 14v8m7-15v22"/><path stroke="#ff3d61" d="M30 7v22m7-15v8"/></g>
+          <path fill="#fff" d="M16 10.2q0-2.7 2.3-1.3l10.4 7.5q2.2 1.6 0 3.2l-10.4 7.5q-2.3 1.4-2.3-1.3Z"/>
+        </svg>Livekamer
+      </a>
+      <nav aria-label="Extra">
+        <a class="ranking" href="https://toktokdata.live/rankings/be/popular-live" target="_blank" rel="noopener noreferrer"><svg class="icon" aria-hidden="true"><use href="#i-bars"/></svg> Belgische top <svg class="icon" aria-hidden="true"><use href="#i-arrow"/></svg></a>
+        <button id="info" type="button"><svg class="icon" aria-hidden="true"><use href="#i-help"/></svg> Hulp</button>
+      </nav>
+    </div>
   </header>
-  <main>
-    <div class="intro"><h1>TikTok <span>LIVE</span> kijken</h1><p>Vul een gebruikersnaam of TikTok-link in om een openbare LIVE te bekijken.</p></div>
+  <main class="wrap">
+    <h1>TikTok <span>LIVE</span> kijken</h1>
     <form id="stream-form" autocomplete="off">
-      <div class="form-row">
-        <div class="input-wrap">
-          <span class="link-icon" aria-hidden="true">@</span>
-          <input id="stream-url" placeholder="Gebruikersnaam of profiellink" aria-label="Gebruikersnaam of TikTok-link" required maxlength="8192" autocapitalize="off" spellcheck="false">
-          <button type="button" id="clear" class="icon-button" aria-label="Invoer wissen" title="Wissen" hidden>×</button>
-          <button type="button" id="paste" aria-label="Link plakken"><i class="clipboard" aria-hidden="true"></i><span>Plakken</span></button>
-        </div>
-        <button id="watch" type="submit" class="primary"><span class="play-icon" aria-hidden="true"></span>LIVE bekijken</button>
+      <div class="search">
+        <span class="prefix" aria-hidden="true" id="at">@</span>
+        <span class="prefix" id="chain" hidden><svg class="icon" aria-hidden="true"><use href="#i-link"/></svg></span>
+        <input id="stream-url" placeholder="Gebruikersnaam of link" aria-label="TikTok-gebruikersnaam, profiel of directe videolink" required maxlength="8192" autocapitalize="off" spellcheck="false" enterkeyhint="go">
+        <button id="paste" type="button" aria-label="Plakken"><svg class="icon" aria-hidden="true"><use href="#i-paste"/></svg> <span>Plakken</span></button>
+        <button id="save" type="button" hidden aria-label="Favoriet toevoegen" aria-pressed="false"><svg class="icon" aria-hidden="true"><use href="#i-star"/></svg></button>
+        <button id="clear" type="button" hidden aria-label="Invoer wissen"><svg class="icon" aria-hidden="true"><use href="#i-close"/></svg></button>
       </div>
+      <button id="watch" type="submit" class="primary"><svg class="icon" aria-hidden="true"><use href="#i-play"/></svg> <span id="action">Bekijk LIVE</span></button>
       <div id="format-row" hidden>
         <label for="stream-format">Videoformaat</label>
-        <select id="stream-format"><option value="auto">Automatisch</option><option value="hls">HLS / M3U8</option><option value="dash">DASH / MPD</option><option value="flv">FLV</option><option value="file">MP4 / WebM</option></select>
+        <select id="stream-format"><option value="auto" selected>Automatisch</option><option value="flv">FLV</option><option value="hls">HLS / M3U8</option><option value="dash">DASH / MPD</option><option value="file">MP4 / WebM</option></select>
       </div>
-      <div class="provider-row">
-        <label for="provider">Speler</label>
-        <select id="provider" aria-describedby="provider-hint">
-          <option value="auto" selected>Automatisch</option>
-          <option value="woef">Hondje Woef</option>
-          <option value="multi">MultiStream</option>
-          <option value="tools">Tik.Tools</option>
-        </select>
-        <span id="provider-hint">MultiStream · Gratis</span>
-        <button type="button" class="text-button" id="remember-tools" hidden>Onthoud Tik.Tools voor dit profiel</button>
-      </div>
-      <div style="display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:10px;font-size:.88rem">
-        <span>Extern kijken</span>
-        <button type="button" class="secondary" id="open-tiktok">Via TikTok (mogelijk zichtbaar) ↗</button>
-        <button type="button" class="secondary" id="open-exporter">TikExporter ↗</button>
-        <button type="button" class="secondary" id="copy-handle">Naam kopiëren en TokGhost openen ↗</button>
-        <span role="status" id="viewer-feedback" style="flex-basis:100%;color:var(--muted)">De ingebouwde spelers vragen geen TikTok-login. Anonimiteit is niet gegarandeerd. Bij publieksbeheer kan inloggen vereist zijn.</span>
-        <a id="ghost-manual" href="https://tokghost.com/tiktok-live-viewer/" target="_blank" rel="noopener noreferrer" hidden>TokGhost openen ↗</a>
-      </div>
-      <script>
-      (() => {
-        const by = id => document.getElementById(id);
-        const input = by("stream-url"), note = by("viewer-feedback"), manual = by("ghost-manual");
-        const initial = note.textContent;
-        let action = 0;
-        function resetNote() {
-          action++;
-          note.textContent = initial;
-          manual.hidden = true;
-        }
-        function handle() {
-          resetNote();
-          try {
-            const target = window.LiveSource.classifySource(input.value);
-            if (target.type === "tiktok") return target.name;
-          } catch {}
-          note.textContent = "Vul eerst een gebruikersnaam of een volledige TikTok-profiellink in.";
-          input.focus();
-        }
-        input.addEventListener("input", resetNote);
-        by("clear").addEventListener("click", resetNote);
-        by("paste").addEventListener("click", resetNote);
-        function askTikTok(name){
-          if(!name||!/^[a-z0-9._]{1,24}$/i.test(name))return;
-          if(!window.confirm("Op TikTok kan @"+name+" je gebruikersnaam als kijker zien als je ingelogd bent. Toch openen?")) return;
-          window.open("https://www.tiktok.com/@"+encodeURIComponent(name)+"/live","_blank","noopener,noreferrer");
-        }
-        document.addEventListener("DOMContentLoaded",()=>{
-          by("official").onclick=()=>askTikTok(by("options-name").textContent.replace(/^@/,""));
-        });
-        by("open-tiktok").onclick=()=>{
-          const name=handle();
-          askTikTok(name);
-        };
-        by("open-exporter").onclick = () => {
-          const name = handle();
-          if (!name) return;
-          window.open("https://tikexporter.com/@" + encodeURIComponent(name) + "/live", "_blank", "noopener,noreferrer");
-        };
-        by("copy-handle").onclick = async () => {
-          const name = handle();
-          if (!name) return;
-          const token = action, value = input.value;
-          try {
-            await navigator.clipboard.writeText(name);
-          } catch {
-            if (token !== action || input.value !== value) return;
-            note.textContent = "Kopieer @" + name + " handmatig en plak de naam bij TokGhost.";
-            manual.hidden = false;
-            return;
-          }
-          if (token !== action || input.value !== value) return;
-          note.textContent = "@" + name + " gekopieerd. Plak de naam bij TokGhost en kies View live.";
-          manual.hidden = false;
-          manual.click();
-        };
-      })();
-      </script>
       <p id="input-message" role="alert" hidden></p>
     </form>
-    <div class="layout" id="stage">
-      <section class="player-panel" aria-label="Videospeler">
-        <div class="player-screen" id="screen">
-          <div id="embed" hidden></div>
+    <div class="layout">
+      <section class="player" aria-label="Videospeler">
+        <div class="screen" id="screen" data-state="idle">
           <canvas id="wave" aria-hidden="true"></canvas>
           <video id="video" playsinline controls muted crossorigin="anonymous" hidden></video>
-          <div class="placeholder" id="placeholder">
-            <div class="signal" aria-hidden="true"><i></i><i></i><span><b></b></span></div>
+          <div class="empty" id="placeholder">
+            <button type="button" id="go" aria-label="Een naam of link invullen"><svg class="icon" aria-hidden="true"><use href="#i-play"/></svg></button>
+            <div class="loader" aria-hidden="true" hidden id="spinner"></div>
             <h2 id="heading">Klaar om te kijken</h2>
-            <p id="message" aria-live="polite">Vul hierboven een naam in om te beginnen.</p>
+            <p id="message" aria-live="polite">Vul een naam in of kies een uitzending.</p>
             <button type="button" class="secondary" id="again" hidden>Opnieuw proberen</button>
           </div>
         </div>
-        <div class="player-footer">
-          <div role="status" id="state">Geen actieve stream</div>
-          <div class="control-group">
-            <button type="button" id="try-tools" class="secondary" hidden>Geen beeld? Probeer Tik.Tools</button>
-            <button type="button" class="secondary" id="retry-multi" hidden>Opnieuw laden</button>
-            <a id="open-player" rel="noopener noreferrer" hidden>Open apart ↗</a>
-            <button type="button" class="secondary" id="enlarge" hidden>Volledig scherm</button>
-            <label class="quality" id="quality-wrap"><i aria-hidden="true"></i><select id="quality" aria-label="Streamkwaliteit" disabled><option>Automatisch</option></select></label>
-            <button id="stop" type="button" disabled><i aria-hidden="true"></i>Stop</button>
+        <div class="controls">
+          <span id="state" role="status">Geen stream</span>
+          <span id="type" hidden></span>
+          <div class="end">
+            <label class="quality"><select id="quality" aria-label="Beeldkwaliteit" disabled><option>Automatisch</option></select><svg class="icon" aria-hidden="true"><use href="#i-down"/></svg></label>
+            <button id="stop" type="button" disabled aria-label="Stop"><svg class="icon" aria-hidden="true"><use href="#i-stop"/></svg> <span>Stop</span></button>
+            <button id="full" type="button" disabled aria-label="Volledig scherm" title="Volledig scherm"><svg class="icon" aria-hidden="true"><use href="#i-full"/></svg></button>
           </div>
         </div>
-        <details id="multi-help" hidden>
-          <summary>Profiel niet gevonden of geen beeld?</summary>
-          <p>Controleer de naam bovenaan. Ook bij een tijdelijke fout kan MultiStream melden dat het profiel niet bestaat. MultiStream kan die melding een uur bewaren. Probeer het dan later opnieuw.</p>
-          <p>Staat er dat de LIVE actief is, maar het afspelen mislukt? MultiStream heeft dan geen bruikbare videolink gevonden. Met <b>Opnieuw laden</b> vraag je dit kanaal nog eens op bij MultiStream. De huidige speler sluit daarbij.</p>
-        </details>
-      </section>
-      <aside class="details" aria-labelledby="detail-heading">
-        <h2 id="detail-heading">Streamgegevens</h2>
-        <div id="profile">
-          <span aria-hidden="true" id="avatar"></span>
-          <div class="person"><strong id="name">Geen profiel gekozen</strong><span id="profile-name">TikTok LIVE</span></div>
+        <div id="details" hidden>
+          <div class="identity"><b id="name"></b><span id="title"></span></div>
+          <div class="metrics"><span id="viewers"></span><span id="start"></span><span id="resolution"></span></div>
         </div>
-        <dl>
-          <div><dt>Titel</dt><dd id="stream-title">—</dd></div>
-          <div><dt>Status</dt><dd id="live-status">—</dd></div>
-          <div><dt>Kijkers</dt><dd id="viewers">—</dd></div>
-          <div><dt>Gestart om</dt><dd id="started">—</dd></div>
-          <div><dt>Resolutie</dt><dd id="resolution">—</dd></div>
-          <div><dt>Leeftijdsgrens</dt><dd id="age">—</dd></div>
-        </dl>
-        <p id="origin" hidden></p>
+      </section>
+      <aside class="browse" aria-label="Uitzendingen">
+        <div class="tabs">
+          <button type="button" id="live-tab" aria-pressed="true"><svg class="icon" aria-hidden="true"><use href="#i-radio"/></svg> Nu live</button>
+          <button type="button" id="fav-tab" aria-pressed="false"><svg class="icon" aria-hidden="true"><use href="#i-star"/></svg> Favorieten</button>
+        </div>
+        <div id="channels" tabindex="0" aria-label="Kanalen"></div>
+        <div class="list-foot"><span id="list-note" role="status"></span><button type="button" id="reload" aria-label="Lijst vernieuwen" title="Lijst vernieuwen"><svg class="icon" aria-hidden="true"><use href="#i-reload"/></svg></button></div>
       </aside>
     </div>
-    <section id="alternatives" hidden>
-      <p>Andere kijkopties voor <strong id="options-name"></strong></p>
-      <div><button type="button" class="secondary" id="switch-woef">Via Hondje Woef kijken</button>
-      <button id="switch-player" type="button" class="secondary" hidden>Via MultiStream kijken</button>
-      <a id="hondje" target="_blank" rel="noopener noreferrer">Hondje Woef ↗</a>
-      <button id="official" type="button" class="secondary">Via TikTok (mogelijk zichtbaar) ↗</button></div>
-    </section>
-    <section id="selection" aria-labelledby="live-heading" hidden>
-      <div class="list-header"><h2 id="live-heading">Nu live</h2><span>Internationale selectie van Tik.Tools</span></div>
-      <div id="channels"></div>
-    </section>
+    <footer>
+      <span><svg class="icon" aria-hidden="true"><use href="#i-shield"/></svg> Openbare streams <b>·</b> Zoeken via Tik.Tools</span>
+      <button id="sample" type="button"><svg class="icon" aria-hidden="true"><use href="#i-play"/></svg> Speler testen</button>
+    </footer>
+    <noscript>Schakel JavaScript in om de speler te gebruiken.</noscript>
   </main>
-  <footer><span>Livekamer</span><span>Openbare streams · Zonder TikTok-login</span></footer>
   <dialog id="guide" aria-labelledby="help-title">
-    <button class="icon-button" id="close" aria-label="Sluiten" type="button">×</button>
+    <button id="close" type="button" aria-label="Sluiten"><svg class="icon" aria-hidden="true"><use href="#i-close"/></svg></button>
     <h2 id="help-title">Hoe werkt Livekamer?</h2>
-    <h3>Een LIVE zoeken</h3>
-    <p>Vul een naam, @naam of volledige TikTok-profiel- of LIVE-link in. Klik op <b>LIVE bekijken</b>. Zonder opgeslagen voorkeur opent MultiStream. Klik zo nodig op <b>Enter</b> of op afspelen. Met <b>Stop</b> sluit je de hele speler.</p>
-    <h3>Extern kijken</h3>
-    <p>Vul een profiel in en klik op TikExporter om de LIVE-pagina in een nieuw tabblad te openen. De knop voor TokGhost kopieert de profielnaam naar je klembord. Plak die naam bij TokGhost en kies <b>View live</b>. Als je browser het tabblad blokkeert, klik je op <b>TokGhost openen</b>.</p>
-    <h3>Welke speler?</h3>
-    <p>Met <b>Hondje Woef</b> open je de LIVE en bijbehorende chat van de maker. Deze dienst kan sessies en kijkersactiviteit bijhouden. Blijft de speler leeg? Kies <b>Open apart</b> om in dit tabblad naar de dienst te gaan.</p>
-    <p>MultiStream zoekt de maker zelf op en heeft geen Tik.Tools-opzoeking nodig. De TikTok-ondersteuning is experimenteel. MultiStream kan het aantal nieuwe zoekopdrachten beperken. De status van de uitzending zie je in de speler.</p>
-    <p>Bij <b>MultiStream</b> blijft de keuze voor deze speler gelden, ook voor profielen met een opgeslagen voorkeur. Met <b>Opnieuw laden</b> probeer je het opnieuw. In de stand <b>Automatisch</b> kun je ook kiezen voor <b>Geen beeld? Probeer Tik.Tools</b>. Zodra het beeld speelt, kun je boven de video op <b>Onthoud Tik.Tools voor dit profiel</b> klikken. Bij <b>Automatisch</b> opent dit profiel dan meteen met Tik.Tools.</p>
-    <p>Kies voor instelbare beeldkwaliteit en extra streamgegevens <b>Tik.Tools</b> en klik op <b>LIVE bekijken</b>. Deze optie heeft een eigen gratis opzoeklimiet. Een directe videolink speelt altijd in Livekamer.</p>
-    <h3>Wat kan ik bekijken?</h3>
-    <p>De ingebouwde spelers zijn voor openbare streams. TikTok LIVE opent in een apart tabblad met je eigen TikTok-aanmelding en toegangsrechten. Beschikbaarheid en kijktijd hangen af van de aanbieder en de uitzending. Je kunt ook een directe HLS-, FLV-, DASH- of MP4-link plakken als de bron weergave in je browser toestaat.</p>
-    <h3>Privacy en bronnen</h3>
-    <p>De optionele uitbreiding bewaart de meldingsstatus lokaal. Als je een voorkeur opslaat, bewaart Livekamer de profielnaam met je spelerkeuze in deze browser. Vul de naam opnieuw in en kies <b>Voorkeur wissen</b> om die te verwijderen.</p>
-    <p>De gekozen speler ontvangt de gebruikersnaam van de maker. De internationale lijst komt apart van Tik.Tools. Bij een rechtstreekse MultiStream-link blijft deze lijst uitgeschakeld. Je TikTok-login en de overige delen van een geplakte profiellink blijven buiten de aanvraag. Bij Tik.Tools kan Livekamer de link twee minuten in dit tabblad hergebruiken. MultiStream heeft een eigen interface en kan kanaalvoorkeuren opslaan. Aanbieders kunnen je verbinding registreren. Volledige anonimiteit is niet gegarandeerd.</p>
-    <p>Externe links openen andere websites die je bestaande aanmelding kunnen gebruiken.</p>
+    <h3>Een openbare LIVE kijken</h3>
+    <p>Vul een gebruikersnaam, @naam of volledige TikTok-profiellink in. Kies <strong>Bekijk LIVE</strong> of klik op een kanaal onder <strong>Nu live</strong>. Klik op de ster naast een naam om die op dit apparaat te bewaren.</p>
+    <p>De video start gedempt. Zet het geluid aan in de speler. Je kunt de kwaliteit kiezen als er meerdere versies beschikbaar zijn.</p>
+    <h3>Een videolink openen</h3>
+    <p>Plak een directe HTTPS-link voor FLV, HLS, DASH, MP4 of WebM. De videoserver moet afspelen in je browser toestaan. Met <strong>Speler testen</strong> bekijk je een stil FLV-testbeeld van deze website.</p>
+    <h3>Beschikbaarheid en privacy</h3>
+    <p>De lijst en de zoekfunctie gebruiken Tik.Tools. Deze dienst ontvangt de opgezochte naam en kan het aantal aanvragen beperken. Bij een onbekende status kan de maker nog live zijn. Bij beperkte toegang stopt de speler.</p>
+    <p>Je hoeft hier geen TikTok-account te koppelen. Aanbieders kunnen je verbinding registreren. Volledige anonimiteit is niet gegarandeerd. Livekamer bewaart favorieten alleen in deze browser.</p>
   </dialog>
-  <script src="live-alerts.js?v=2"></script>
+  <script src="live-alerts.js?v=20"></script>
 </body>
 </html>

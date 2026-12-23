@@ -214,3 +214,10 @@ test("FLV sluit bij een toegangsweigering zonder een nieuwe aanvraag",t=>{
   assert.equal(hls.length,0);
   assert.equal(states.at(-1),"error");
 });
+
+test("Het testbeeld gebruikt een eindig FLV-bestand zonder audio",t=>{
+  const {player,flvs}=engines(t);
+  player.open([{...flv,testCard:true}]);
+  assert.equal(flvs[0].data.hasAudio,false);
+  assert.equal(flvs[0].data.isLive,false);
+});

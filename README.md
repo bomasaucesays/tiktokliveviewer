@@ -1,44 +1,30 @@
 # Livekamer
 
-[Open Livekamer in je browser](https://verdanskio.github.io/tiktokliveviewer/). De GitHub Pages-versie werkt zonder installatie en zonder TikTok-login.
+[Open Livekamer](https://verdanskio.github.io/tiktokliveviewer/)
 
-## Een openbare LIVE bekijken
+## Een openbare uitzending bekijken
 
-1. Vul een gebruikersnaam, `@naam`, volledige profiellink of LIVE-link in. Bij een verkorte deellink heb je de naam nodig.
-2. Kies **LIVE bekijken**. Bij **Automatisch** opent zonder eigen voorkeur [MultiStream](https://multistream.cc/) in de pagina. Klik zo nodig op **Enter** of op afspelen. Met **Stop** sluit je de hele speler.
-3. Krijg je geen beeld in MultiStream? Bij **Automatisch** kun je onder de speler op **Geen beeld? Probeer Tik.Tools** klikken. Je kunt ook **Tik.Tools** kiezen en op **LIVE bekijken** klikken. In deze modus kun je de beeldkwaliteit aanpassen als er meerdere kwaliteiten beschikbaar zijn. Deze optie heeft een eigen zoeklimiet.
-4. Als de video via Tik.Tools speelt, klik je desgewenst op **Onthoud Tik.Tools voor dit profiel**. Bij **Automatisch** kiest Livekamer daarna op deze browser Tik.Tools voor die naam. Andere profielen blijven bij MultiStream. Een handmatig gekozen speler heeft voorrang. Vul de naam in en kies **Voorkeur wissen** om de instelling te verwijderen.
-5. Met een directe HTTPS-videolink gebruikt Livekamer de eigen speler voor HLS, FLV, MPEG-DASH, MP4 of WebM.
+1. Vul een gebruikersnaam, @naam of volledige TikTok-profiel- of LIVE-link in en kies **Bekijk LIVE**. Je kunt ook een kanaal uit **Nu live** kiezen.
+2. De ingebouwde speler begint gedempt. Zet het geluid aan in de video. Heeft de bron meerdere kwaliteiten, kies dan de gewenste versie onder de speler.
+3. Klik op de ster om een naam te bewaren in **Favorieten**. Met **Stop** annuleer je de aanvraag of sluit je de uitzending.
 
-Een link zoals `#tools/@demo` aan het einde van het pagina-adres vult dat openbare profiel in en selecteert Tik.Tools voor die naam. De pagina doet pas een profielopzoeking na een klik op **LIVE bekijken**. Een link slaat zelf geen voorkeur op.
+Een directe HTTPS-videolink start de speler zonder een profiel op te zoeken. FLV, HLS, DASH, MP4 en WebM worden ondersteund als de browser, de codec en de videoserver dit toestaan. De server moet aanvragen van deze website accepteren. Met **Speler testen** speel je een stil FLV-testbeeld van 12 seconden af vanaf GitHub Pages. Dit controleert de FLV-speler los van TikTok.
 
-Kies **Hondje Woef** om een uitzending met chat te openen. De link `#woef/@demo` kiest die speler vooraf en schakelt de lijst van Tik.Tools uit. De externe dienst krijgt de openbare profielnaam zodra je op **LIVE bekijken** klikt en kan sessies en kijkersactiviteit bijhouden. **Open apart** opent dezelfde kanaalpagina in dit tabblad.
+## Status en privacy
 
-Met `#multi/@demo` kiest de pagina **MultiStream** voor het ingevulde profiel. Deze link negeert de opgeslagen Tik.Tools-voorkeur, laat de internationale lijst weg en opent geen kanaal voordat je zelf op **LIVE bekijken** klikt. Handmatig wisselen blijft mogelijk. De knop **Opnieuw laden** vraagt alleen het getoonde kanaal opnieuw op via MultiStream, ook als je intussen een andere naam hebt getypt.
+De speler meldt LIVE zodra het beeld speelt. Offline of afgelopen betekent dat de bron dat uitdrukkelijk aangeeft. Een ontbrekend resultaat, een opzoeklimiet of een netwerkfout zegt niets over de beschikbaarheid van een maker. Bij beperkte toegang of een toegangsweigering stopt de speler. Een browser met geschikte Media Source Extensions gebruikt waar beschikbaar FLV. Bij een technische afspeelfout kan de speler één keer wisselen tussen de aangeboden FLV- en HLS-versie van dezelfde kwaliteit.
 
-De melding “This TikTok creator couldn't be found” kan ook volgen op een tijdelijke fout bij het opzoeken van de naam. [MultiStream kan deze uitkomst tot een uur bewaren](https://github.com/designdelulu/multistream/blob/master/docs/TIKTOK.md#resolver-safety-production-endpoint). Livekamer kan die servercache niet verversen. De melding “playback could not be resolved” betekent dat MultiStream geen bruikbare videobron heeft gevonden.
+De openbare kanalenlijst en de profielopzoeking gebruiken [Tik.Tools](https://tik.tools/docs). De dienst ontvangt de openbare profielnaam zonder extra parameters van de geplakte link en kan het aantal aanvragen beperken. De lijst van maximaal tien kanalen wordt hoogstens eens per vijf minuten geladen. Een getoonde teller is een momentopname. Videolinks blijven maximaal twee minuten in het geheugen van dit tabblad. Een afspeelfout of het einde van een video verwijdert de bijbehorende link.
 
-## Voorgestelde wijziging voor MultiStream
-
-De [serverpatch](contrib/multistream-resolver.patch) is bedoeld voor de beheerder van [MultiStream](https://github.com/designdelulu/multistream) en draait niet op GitHub Pages. De wijziging onderscheidt een expliciet onbekend profiel van een onverwacht antwoord. Bij dat laatste blijft de fout buiten de negatieve cache. Verder ondersteunt de patch numerieke statusvelden als tekst en al gedecodeerde streamgegevens. Een geweigerde aanvraag of onbevestigde LIVE levert geen video op.
-
-De patch is getest op de bronbestanden met Git-objecten `a81b2afe9f8f5189ea757c21470a982171e8a249` en `d479b0b5bddbb19e732c7aa21eca3ff01a144bc2`. De 95 controles in `php tests/tiktok-resolve-unit.test.php` gebruiken nagebootste antwoorden. [MIT-licentie van MultiStream](contrib/MultiStream-LICENSE.txt).
-
-## Beschikbaarheid en privacy
-
-De standaardspeler opent het openbare kanaal via de deelpagina van MultiStream. De speler ontvangt de naam van de maker. De [TikTok-ondersteuning is experimenteel](https://github.com/designdelulu/multistream/blob/master/docs/TIKTOK.md). De aanbieder documenteert een limiet van 20 aanvragen per minuut per IP-adres. Livekamer legt geen kijktimer op. Beschikbaarheid is afhankelijk van de uitzending en de aanbieders. MultiStream heeft een eigen interface en kan kanaalvoorkeuren opslaan in de browser. Livekamer leest de inhoud van de externe speler niet uit.
-
-De [openbare lijst van Tik.Tools](https://tik.tools/docs) bevat maximaal tien internationale kanalen. Livekamer haalt die selectie ten hoogste eens per vijf minuten per geopende pagina op. De lijst kan alleen namen en kijkersaantallen bevatten. De speler haalt de videobron op zodra je een kanaal kiest. De [Belgische ranglijst van TokTokData](https://toktokdata.live/rankings/be/popular-live) opent apart.
-
-Bij gebruik van de Tik.Tools-speler, ook via een opgeslagen voorkeur of een vooringevulde link, stuurt Livekamer de openbare gebruikersnaam van de maker naar [Tik.Tools](https://tik.tools/docs) via `/webcast/room_video`. De [SDK](https://github.com/tiktool/tiktok-live-recorder) ondersteunt aanvragen zonder sleutel met een limiet per IP-adres. Er gaan geen TikTok-inloggegevens of extra linkparameters mee. Als de lijst al een geldige bron voor dezelfde naam bevat, is deze aanvraag overbodig.
-
-De ingebouwde speler gebruikt de beschikbare openbare videobronnen. Browsers met ondersteuning voor live FLV via Media Source Extensions beginnen met FLV wanneer die variant beschikbaar is. Andere browsers beginnen met HLS. Bij een technische fout kan de speler één keer wisselen tussen de twee formaten van dezelfde kwaliteit. De speler stopt bij een expliciete toegangsweigering. Streams met een gemelde leeftijdsgrens of aanmeldplicht worden niet geopend.
-
-De website is openbaar. De Tik.Tools-speler bewaart recente openbare videolinks maximaal twee minuten in het geheugen van het tabblad om herhaalde aanvragen te beperken. Na een afspeelfout of het einde van een video vervalt de opgeslagen bron direct. Bij het verlaten van de pagina wordt het geheugen leeggemaakt. Livekamer bewaart alleen uitdrukkelijk gekozen spelervoorkeuren per gebruikersnaam in de lokale browseropslag. Livekamer houdt geen zoekgeschiedenis bij. TikTok, de videobron en externe diensten kunnen verbindingen registreren. Volledige anonimiteit is niet gegarandeerd. Links naar andere websites kunnen een bestaande aanmelding op die sites gebruiken.
+Livekamer bewaart alleen zelf gekozen favorieten en optionele instellingen voor meldingen op dit apparaat. De site koppelt geen TikTok-account aan de speler. Externe diensten kunnen verbindingen registreren. Volledige anonimiteit is niet gegarandeerd. Eerdere bladwijzers met een spelernaam vullen alleen het profiel in. Ook `#@demo` start geen opzoeking tot je op **Bekijk LIVE** klikt.
 
 ## GitHub Pages
 
-Publiceer `index.html`, `styles.css`, `browser.css`, `browser.js`, `public-live.js`, `playback.js` en `.nojekyll` vanuit de hoofdmap. Voor de browsertests met gesimuleerde bronnen gebruik je `node --test test_browser.js test_playback.js` met Node.js 20 of hoger.
+Publiceer de hoofdmap met `index.html`, `browser.css`, `browser.js`, `live-alerts.js`, `public-live.js`, `playback.js`, `testbeeld.flv` en `.nojekyll`. De browser gebruikt mpegts.js, hls.js en dash.js via jsDelivr. Voer de gesimuleerde tests uit met Node.js 22 of hoger.
+
+```sh
+node --test test_browser.js test_playback.js
+```
 
 # Optionele lokale versie
 

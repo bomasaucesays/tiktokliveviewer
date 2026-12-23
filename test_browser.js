@@ -173,225 +173,125 @@ test("Een door de aanbieder opgegeven wachttijd geldt ook bij een andere naam",a
   assert.equal(calls,2);
 });
 
-test("MultiStream ontvangt alleen de openbare naam uit een TikTok-link",()=>{
-  const {multiStreamUrl}=require("./public-live.js");
-  const creator=classifySource("https://www.tiktok.com/@demo.name/live?param=extra");
-  assert.equal(multiStreamUrl(creator.name),"https://multistream.cc/tt:demo.name");
-  for (const bad of ["","..","user/x","@demo","demo?x","one:two","https://example.com","name."]) {
-    assert.throws(()=>multiStreamUrl(bad),{code:"invalid"});
+
+test("Expliciet offline, onbekend en niet toegankelijk blijven verschillend",()=>{
+  for (const data of [{isLive:false},{is_live:"0"},{alive:false}]) {
+    assert.throws(()=>parseRoom({status_code:0,data},"demo"),{code:"offline"});
   }
+  for(const [status_code,code] of [[401,"denied"],[403,"denied"],[429,"limit"],[503,"unknown"]]) {
+    assert.throws(()=>parseRoom({status_code},"demo"),{code});
+  }
+  assert.throws(()=>parseRoom(room({is_live:false,alive:true}),"demo"),{code:"unknown"});
+  assert.throws(()=>parseRoom(room({requiresLogin:true}),"demo"),{code:"restricted"});
 });
 
-function boot({hash="",localStorage,lookup,visible=false}={}) {
+function boot({hash="",lookup,localStorage}={}) {
   const fs=require("node:fs"),vm=require("node:vm");
   const html=fs.readFileSync(require.resolve("./index.html"),"utf8");
   const script=fs.readFileSync(require.resolve("./browser.js"),"utf8");
   class Node {
-    constructor(){this.dataset={}; this.classList={toggle(){},add(){},remove(){}};this.events={};this.children=[];this.value="";}
+    constructor(){this.dataset={}; this.classList={toggle(){}};this.style={setProperty(){}};this.events={};this.children=[];this.value="";}
     addEventListener(name,fn){this.events[name]=fn;}
-    replaceChildren(...nodes){this.children=nodes;for(const node of nodes)node.parentNode=this;}
-    removeAttribute(k){delete this[k];}
+    replaceChildren(...nodes){this.children=nodes;}
+    append(...nodes){this.children.push(...nodes);}
     setAttribute(k,v){this[k]=v;}
     requestSubmit(){this.events.submit({preventDefault(){}});}
     scrollIntoView(){}
+    focus(){}
   }
   const dom=Object.fromEntries(Array.from(html.matchAll(/\bid="([^"]+)"/g),v=>[v[1],new Node()]));
-  dom.provider.value=html.match(/<option value="([^"]+)" selected>/)[1];
-  const document={hidden:!visible,addEventListener(){},createElement:()=>new Node(),getElementById:id=>dom[id]};
-  let queries=0,direct=[],state,listings=0,refresh;
-  const LiveSource={...require("./public-live.js"),directory:()=>({match:()=>null,load:async()=>{listings++;return [];}}),
-    recentRooms:()=>({get:async name=>{queries++;if(lookup) return lookup(name);throw Object.assign(new Error("Limit"),{code:"limit"});},prune(){},forget(){}})};
+  const document={hidden:true,addEventListener(){},createElement:()=>new Node(),createElementNS:()=>new Node(),getElementById:id=>dom[id]};
+  let queries=0,direct=[],state;
+  const LiveSource={...require("./public-live.js"),directory:()=>({load:async()=>[]}),
+    recentRooms:()=>({get:async(name,signal)=>{queries++;return lookup(name,signal);},prune(){},forget(){},clear(){}})};
   const window={LiveSource,localStorage,addEventListener(){},createPlayback:({onState})=>{
-    state=onState;return {stop(){},open(list){direct=list;}};
+    state=onState;return {stop(){direct=[];},open(list){direct=list;}};
   }};
-  vm.runInNewContext(script,{window,document,location:{hostname:"example.org",hash},URL,AbortController,setTimeout,clearTimeout,setInterval(fn){refresh=fn;}});
+  vm.runInNewContext(script,{window,document,location:{href:"https://example.org/viewer/",hostname:"example.org",hash},URL,AbortController,setTimeout,clearTimeout,setInterval(){}});
   function input(value){dom["stream-url"].value=value;dom["stream-url"].events.input();}
   function submit(value){if(value!==undefined)input(value);dom["stream-form"].requestSubmit();}
-  return {dom,submit,input,state,refresh,get listings(){return listings;},get queries(){return queries;},get direct(){return direct;}};
+  return {dom,submit,input,state,get queries(){return queries;},get direct(){return direct;}};
 }
-
-test("De standaardspeler doet geen Tik.Tools-naamopzoeking en Stop sluit het externe frame",async()=>{
-  const app=boot(), {dom,submit}=app;
-  submit("@demo");
-  const frame=dom.embed.children[0];
-  assert.equal(frame.src,"https://multistream.cc/tt:demo");
-  assert.equal(frame.referrerPolicy,"no-referrer");
-  assert.equal(frame.sandbox.includes("allow-top-navigation"),false);
-  submit("https://www.tiktok.com/@demo/live");
-  assert.equal(dom.embed.children[0],frame);
-  assert.equal(app.queries,0);
-  dom.stop.onclick();
-  assert.equal(dom.embed.children.length,0);
-  submit("https://media.example/video.mp4");
-  assert.equal(app.direct[0].type,"file");
-  assert.equal(app.queries,0);
-  dom.provider.value="tools";
-  submit("demo");
-  await new Promise(resolve=>setImmediate(resolve));
-  assert.equal(app.queries,1);
-  assert.equal(dom["switch-player"].hidden,false);
-  dom["switch-player"].onclick();
-  assert.equal(dom.embed.children[0].src,frame.src);
-  assert.equal(app.queries,1);
-});
 
 const tick=()=>new Promise(resolve=>setImmediate(resolve));
 const lookup=name=>({name,source:"Tik.Tools",sources:[{type:"hls",url:hls}]});
-function storage() {
-  const values=new Map();
-  return {values,getItem:k=>values.get(k),setItem:(k,v)=>values.set(k,v),removeItem:k=>values.delete(k)};
-}
-test("Na een bewuste wissel blijft de actieve maker gekozen en kan alleen de werkende speler worden onthouden",async()=>{
-  const localStorage=storage(),app=boot({localStorage,lookup}),{dom}=app;
-  app.submit("@DeMo");
-  assert.equal(dom["try-tools"].hidden,false);
-  app.input("@someone_else");
-  dom["try-tools"].onclick();
-  await tick();
-  assert.equal(dom["stream-url"].value,"@DeMo");
-  assert.equal(dom["try-tools"].hidden,true);
-  assert.equal(app.queries,1);
-  assert.equal(app.direct[0].url,hls);
-  assert.equal(dom.embed.children.length,0);
-  assert.equal(dom["remember-tools"].hidden,true);
-  dom["remember-tools"].onclick();
-  assert.equal(localStorage.values.size,0);
-  app.state("playing");
-  assert.equal(dom["remember-tools"].hidden,false);
-  assert.equal(localStorage.values.size,0);
-  dom["remember-tools"].onclick();
-  assert.deepEqual([...localStorage.values],[["livekamer.tools.v1.demo","1"]]);
-  assert.match(dom["provider-hint"].textContent,/Opgeslagen/);
-  app.submit("someone_else");
-  assert.equal(app.queries,1);
-  assert.equal(dom.embed.children[0].src,"https://multistream.cc/tt:someone_else");
-  assert.equal(dom["remember-tools"].hidden,true);
-});
-test("Een opgeslagen speler werkt na herladen voor dezelfde naam en is handmatig te wijzigen of te wissen",async()=>{
-  const localStorage=storage();
-  localStorage.setItem("livekamer.tools.v1.demo","1");
-  const app=boot({localStorage,lookup}),{dom}=app;
-  app.submit("https://www.tiktok.com/@DEMO/live?share=skip");
+test("Een profiel opent de eigen speler en wordt pas LIVE bij afspelen",async()=>{
+  const app=boot({lookup});
+  app.submit("https://www.tiktok.com/@demo/live?ref=x");
   await tick();
   assert.equal(app.queries,1);
   assert.equal(app.direct[0].url,hls);
-  assert.equal(dom["remember-tools"].textContent,"Voorkeur wissen");
-  dom.provider.value="multi";
-  app.submit("demo");
-  assert.equal(dom.embed.children.length,1);
-  dom["remember-tools"].onclick();
-  assert.equal(localStorage.values.size,0);
-  assert.equal(dom.provider.value,"auto");
-  app.submit("demo");
-  assert.equal(app.queries,1);
-  assert.equal(dom.embed.children.length,1);
-});
-test("Een profiellink vult één naam in zonder automatisch opzoeken of opslaan",async()=>{
-  const localStorage=storage();
-  const app=boot({hash:"#tools/@DeMo",lookup,localStorage});
-  assert.equal(app.dom["stream-url"].value,"@demo");
-  assert.match(app.dom["provider-hint"].textContent,/Tik.Tools/);
-  assert.equal(app.queries,0);
-  app.submit();
-  await tick();
-  assert.equal(app.queries,1);
+  assert.equal(app.dom.name.textContent,"@demo");
+  assert.notEqual(app.dom.state.textContent,"LIVE");
   app.state("playing");
-  assert.equal(localStorage.values.size,0);
-  app.submit("@demo2");
+  assert.equal(app.dom.state.textContent,"LIVE");
+  app.submit("@demo");
   assert.equal(app.queries,1);
-  assert.equal(app.dom.embed.children.length,1);
-  for(const hash of ["#tools/@demo.","#tools/@a..b","#tools/@demo?x=1","#tools/@demo/live","#tools/@demo%2e","#tools/@https://other.example/"]) {
-    assert.equal(boot({hash}).dom["stream-url"].value,"");
+  app.dom.stop.onclick();
+  assert.equal(app.direct.length,0);
+  assert.equal(app.dom.state.textContent,"Geen stream");
+});
+test("Directe FLV en het ingebouwde testbeeld kosten geen profielaanvraag",async()=>{
+  const app=boot();
+  app.submit("https://media.example/live.flv?test");
+  assert.equal(app.direct[0].type,"flv");
+  await app.dom.sample.onclick();
+  assert.equal(app.direct[0].url,"https://example.org/viewer/testbeeld.flv");
+  assert.equal(app.direct[0].testCard,true);
+  app.state("playing");
+  assert.equal(app.dom.state.textContent,"Testbeeld");
+  assert.equal(app.queries,0);
+});
+test("Een weigering stopt zonder uitwijkroute, een zoekfout heet niet offline",async()=>{
+  for (const [code,title,hidden] of [["offline","Momenteel offline",false],["notfound","Geen LIVE gevonden",false],
+    ["restricted","Beperkte toegang",true],["denied","Geen toegang",true],["limit","Opzoeklimiet bereikt",false],
+    ["unknown","Status onbekend",false],["network","Geen verbinding",false]]){
+    const app=boot({lookup:()=>{throw Object.assign(new Error("Controle"),{code});}});
+    app.submit("@demo");
+    await tick();
+    assert.equal(app.dom.heading.textContent,title);
+    assert.equal(app.dom.again.hidden,hidden);
+    assert.equal(app.queries,1);
+    assert.equal(app.direct.length,0);
   }
 });
-test("Zonder browseropslag blijft de keuze bruikbaar en stopt een afgeschermde LIVE",async()=>{
-  const app=boot({hash:"#tools/@demo",lookup});
-  app.submit();
+test("Stop annuleert en een laat antwoord start geen video",async()=>{
+  let send,signal;
+  const app=boot({lookup:(name,s)=>new Promise(resolve=>{send=resolve;signal=s;})});
+  app.submit("demo");
+  app.dom.stop.onclick();
+  assert.equal(signal.aborted,true);
+  send(lookup("demo"));
   await tick();
-  app.state("playing");
-  app.dom["remember-tools"].onclick();
-  assert.match(app.dom["input-message"].textContent,/niet bewaren/);
-  assert.equal(app.queries,1);
-  const closed=boot({lookup:async()=>{throw Object.assign(new Error("Beperkt"),{code:"restricted"});}});
-  closed.submit("@demo");
-  closed.dom["try-tools"].onclick();
+  assert.equal(app.direct.length,0);
+  assert.equal(app.dom.state.textContent,"Geen stream");
+});
+test("Een nieuwe naam annuleert de oude zoekopdracht",async()=>{
+  let send;
+  const app=boot({lookup:name=>name==="old"?new Promise(resolve=>{send=resolve;}):lookup(name)});
+  app.submit("old");app.submit("new");send(lookup("old"));
   await tick();
-  assert.equal(closed.queries,1);
-  assert.equal(closed.dom.embed.children.length,0);
-  assert.equal(closed.dom.alternatives.hidden,true);
-  assert.equal(closed.dom["remember-tools"].hidden,true);
-  assert.equal(closed.dom.heading.textContent,"Beperkte toegang");
+  assert.equal(app.dom.name.textContent,"@new");
+  assert.equal(app.direct.length,1);
 });
-
-test("Een MultiStream-link negeert de opgeslagen voorkeur en doet geen enkele Tik.Tools-aanvraag",async()=>{
-  const localStorage=storage();
-  localStorage.setItem("livekamer.tools.v1.demo","1");
-  const app=boot({hash:"#multi/@Demo",localStorage,visible:true}),{dom}=app;
-  assert.equal(dom.provider.value,"multi");
-  assert.equal(dom["stream-url"].value,"@demo");
-  assert.equal(dom.embed.children.length,0);
-  assert.equal(dom["remember-tools"].hidden,true);
-  assert.equal(app.listings,0);
-  app.submit();
-  assert.equal(dom.embed.children[0].src,"https://multistream.cc/tt:demo");
-  assert.equal(dom["try-tools"].hidden,true);
-  dom["try-tools"].onclick();
-  await app.refresh();
-  assert.equal(app.listings,0);
-  assert.equal(app.queries,0);
-  assert.equal(localStorage.values.get("livekamer.tools.v1.demo"),"1");
-  const normal=boot({visible:true});
-  assert.equal(normal.listings,1);
-});
-test("MultiStream opnieuw laden blijft bij de actieve naam en wordt door Stop uitgeschakeld",()=>{
-  const app=boot({hash:"#multi/@demo"}),{dom}=app;
-  app.submit();
-  const original=dom.embed.children[0];
-  assert.equal(dom["retry-multi"].hidden,false);
-  assert.equal(dom["multi-help"].hidden,false);
-  app.input("@someone_else");
-  dom.provider.value="tools";
-  dom["retry-multi"].onclick();
-  const reload=dom.embed.children[0];
-  assert.notEqual(reload,original);
-  assert.equal(reload.src,original.src);
-  assert.equal(dom["try-tools"].hidden,true);
-  assert.equal(app.queries,0);
-  dom.stop.onclick();
-  dom["retry-multi"].onclick();
-  assert.equal(dom.embed.children.length,0);
-  assert.equal(dom["retry-multi"].hidden,true);
-  assert.equal(dom["multi-help"].hidden,true);
-});
-test("Ongeldige MultiStream-links blijven leeg zonder ingebouwde speler",()=>{
-  for(const hash of ["#multi/@demo.","#multi/@a..b","#multi/@demo?x=1","#multi/@demo/live","#multi/@a%2eb","#multi/@https://other.example/"]) {
-    const {dom}=boot({hash});
-    assert.equal(dom["stream-url"].value,"");
-    assert.equal(dom.provider.value,"auto");
-    assert.equal(dom.embed.children.length,0);
+test("Oude bladwijzers vullen alleen een gevalideerde naam in",()=>{
+  for (const hash of ["#multi/@demo","#tools/@demo","#woef/@demo","#@demo"]){
+    const app=boot({hash});
+    assert.equal(app.dom["stream-url"].value,"@demo");
+    assert.equal(app.queries,0);
   }
+  assert.equal(boot({hash:"#multi/@bad..name"}).dom["stream-url"].value,"");
 });
-
-test("Hondje Woef opent alleen de gevraagde maker zonder MultiStream of Tik.Tools",async()=>{
-  const localStorage=storage();
-  localStorage.setItem("livekamer.tools.v1.demo","1");
-  const app=boot({hash:"#woef/@Demo",localStorage,visible:true}),{dom}=app;
-  assert.equal(dom.provider.value,"woef");
-  assert.equal(dom.embed.children.length,0);
-  app.submit();
-  const url="https://hondjewoef.com/live-connect/demo";
-  assert.equal(dom.embed.children[0].src,url);
-  assert.equal(dom["open-player"].href,url);
-  assert.equal(dom["multi-help"].hidden,true);
-  assert.equal(dom["try-tools"].hidden,true);
-  app.input("other");
-  dom["retry-multi"].onclick();
-  assert.equal(dom.embed.children[0].src,url);
-  app.submit("https://www.tiktok.com/@demo.name/live?secret=ignored");
-  assert.equal(dom.embed.children[0].src,url+".name");
-  await app.refresh();
-  assert.equal(app.listings,0);
-  assert.equal(app.queries,0);
-  dom.stop.onclick();
-  assert.equal(dom.embed.children.length,0);
+test("Favorieten bewaren alleen namen en starten geen opzoekingen",()=>{
+  const data=new Map(),storage={getItem:k=>data.get(k),setItem:(k,v)=>data.set(k,v)};
+  const app=boot({localStorage:storage});
+  app.input("https://www.tiktok.com/@Demo/live?tracking=value");
+  app.dom.save.onclick();
+  assert.deepEqual([...data.values()],['["demo"]']);
+  const next=boot({localStorage:storage});
+  next.dom["fav-tab"].onclick();
+  assert.equal(next.dom.channels.children[0].dataset.name,"demo");
+  next.dom.channels.children[0].children[1].onclick();
+  assert.deepEqual([...data.values()],["[]"]);
+  assert.equal(next.queries,0);
 });

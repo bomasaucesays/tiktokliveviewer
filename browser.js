@@ -2,18 +2,30 @@
   "use strict";
   const el=id=>document.getElementById(id);
   const input=el("stream-url"), form=el("stream-form"), format=el("stream-format");
-  const video=el("video"), screen=el("screen"), source=window.LiveSource;
-  const provider=el("provider"), embed=el("embed");
-  const directory=source.directory(), recent=source.recentRooms();
-  const local=["127.0.0.1","localhost"].includes(location.hostname);
-  const time=new Intl.DateTimeFormat("nl-BE",{hour:"2-digit",minute:"2-digit",timeZone:"Europe/Brussels"});
+  const source=window.LiveSource, recent=source.recentRooms(), directory=source.directory();
+  const local=["localhost","127.0.0.1"].includes(location.hostname);
+  const screen=el("screen"), video=el("video"), list=el("channels");
   const count=new Intl.NumberFormat("nl-BE");
-  let current=null, controller, attempt=0;
-  const text=(id,value)=>{el(id).textContent=value;};
-  function field(id,value) {
-    const empty=value==null || value==="";
-    text(id,empty?"—":value);
-    el(id).classList.toggle("empty",empty);
+  const clock=new Intl.DateTimeFormat("nl-BE",{hour:"2-digit",minute:"2-digit",timeZone:"Europe/Brussels"});
+  const text=(id,value)=>{el(id).textContent=value??"";};
+  const hide=(id,hidden)=>{el(id).hidden=hidden;};
+  const key="livekamer.favourites.v1";
+  let active=null, pending=null, version=0, favourites=false, rows=[], busy=false, updated=0;
+  let saved=[];
+  function isName(name) {
+    return typeof name==="string" && /^[a-z0-9._]{1,24}$/i.test(name) && !name.includes("..") && !name.endsWith(".");
+  }
+  try {
+    const names=JSON.parse(window.localStorage.getItem(key));
+    if (Array.isArray(names)) saved=[...new Set(names.filter(isName).map(n=>n.toLowerCase()))];
+  } catch { /* Private browsing can disable storage. */ }
+  function inputName(){
+    try { return source.classifySource(input.value,format.value,local).name?.toLowerCase() || ""; }
+    catch {return "";}
+  }
+  function hint(value="") {
+    hide("input-message",!value);
+    text("input-message",value);
   }
   function status(label,tone="idle") {
     text("state",label);
@@ -21,380 +33,313 @@
   }
   function show(state,title,explanation,retry=false) {
     screen.dataset.state=state;
-    el("placeholder").hidden=false;
+    hide("placeholder",false);
     video.hidden=true;
+    hide("spinner",state!=="loading");
+    hide("go",state!=="idle");
+    hide("again",!retry);
     text("heading",title);
     text("message",explanation);
-    el("again").hidden=!retry;
   }
-  function details(room,label) {
-    const name=room?.name;
-    text("avatar",name?name[0].toUpperCase():"");
-    text("name",room?.displayName || (name?"@"+name:"Geen profiel gekozen"));
-    text("profile-name",name && room.displayName?"@"+name:room?.byline || "TikTok LIVE");
-    field("stream-title",room?.title);
-    field("live-status",label);
-    field("viewers",room?.viewers==null?null:count.format(room.viewers));
-    field("started",room?.startTime?time.format(room.startTime):null);
-    field("resolution",null);
-    field("age",room?.age==null?null:room.age?"18+":"Geen");
-    el("origin").hidden=!room?.source;
-    text("origin",room?.source?"Gegevens van "+room.source:"");
+  function details(room) {
+    hide("details",!room);
+    if (!room) return;
+    text("name",room.name?"@"+room.name:room.displayName);
+    text("title",room.title);
+    text("viewers",room.viewers==null?"":count.format(room.viewers)+(room.viewers===1?" kijker":" kijkers"));
+    text("start",room.startTime?"Sinds "+clock.format(room.startTime):"");
+    text("resolution","");
   }
-  // A URL fragment can prefill one public handle, never submit it or save it.
-  const link=/^#(multi|tools|woef)\/@([a-z0-9._]{1,24})$/i.exec(location.hash || "");
-  const handle=link && !link[2].includes("..") && !link[2].endsWith(".") ? link[2].toLowerCase() : "";
-  const externalLink=!!handle && link[1].toLowerCase()!=="tools";
-  let suggested=externalLink?"":handle;
-  if (handle) input.value="@"+handle;
-  if (externalLink) provider.value=link[1].toLowerCase();
-  const remember=el("remember-tools");
-  const preferenceKey=name=>"livekamer.tools.v1."+name.toLowerCase();
-  function stored(name) {
-    try { return !!name && window.localStorage.getItem(preferenceKey(name))==="1"; }
-    catch { return false; }
+  function updateStar(btn,name) {
+    const chosen=saved.includes(name);
+    btn.setAttribute("aria-pressed",String(chosen));
+    btn.title=chosen?"@"+name+" uit favorieten verwijderen":"@"+name+" als favoriet bewaren";
+    btn.setAttribute("aria-label",btn.title);
   }
-  function inputName() {
-    try { return source.classifySource(input.value,format.value,local).name?.toLowerCase() || ""; }
-    catch { return ""; }
-  }
-  function playerFor(name) {
-    if (provider.value!=="auto") return provider.value;
-    return name && (stored(name) || name.toLowerCase()===suggested) ? "tools" : "multi";
-  }
-  function updateProvider() {
-    const name=inputName(), saved=stored(name);
-    const playing=current?.provider==="tools" && current.played && current.name.toLowerCase()===name;
-    remember.hidden=provider.value==="woef" || (externalLink && provider.value==="multi") || (!saved && !playing);
-    remember.textContent=saved?"Voorkeur wissen":"Onthoud Tik.Tools voor dit profiel";
-    remember.title=saved?"Voorkeur voor @"+name+" uit deze browser verwijderen":
-      "Tik.Tools voor @"+name+" in deze browser onthouden";
-    const tools=playerFor(name)==="tools";
-    const tag=provider.value==="auto" && saved ? "Opgeslagen · " : "";
-    text("provider-hint",provider.value==="woef" ? "LIVE en chat · Hondje Woef kan sessies bijhouden" : tools ? tag+"Tik.Tools · Gratis opzoeklimiet" :
-      provider.value==="multi" ? "Alleen MultiStream · Geen Tik.Tools-opzoeking" : "MultiStream · Gratis");
-  }
-  remember.onclick=()=>{
+  function mark() {
     const name=inputName();
-    if (!name || remember.hidden) return;
-    const remove=stored(name);
-    if (!remove && !(current?.provider==="tools" && current.played && current.name.toLowerCase()===name)) return;
-    try {
-      if (remove) window.localStorage.removeItem(preferenceKey(name));
-      else window.localStorage.setItem(preferenceKey(name),"1");
-    } catch {
-      hint("Deze browser kan je voorkeur niet bewaren. Je kunt de speler ook handmatig kiezen.");
-      return;
-    }
-    suggested="";
-    provider.value="auto";
-    hint("");
-    updateProvider();
-  };
-  function dropFrame() {
-    embed.replaceChildren();
-    embed.hidden=true;
-    el("stage").classList.remove("embedded");
-    el("wave").hidden=false;
-    el("quality-wrap").hidden=false;
-    el("enlarge").hidden=true;
-    el("try-tools").hidden=true;
-    el("retry-multi").hidden=true;
-    el("multi-help").hidden=true;
-    el("multi-help").open=false;
-    el("open-player").hidden=true;
-    el("open-player").removeAttribute("href");
+    hide("save",!name);
+    if (name) updateStar(el("save"),name);
   }
-  function openExternal(target) {
-    const woef=target.provider==="woef";
-    const label=woef?"Hondje Woef":"MultiStream";
-    const url=woef?"https://hondjewoef.com/live-connect/"+encodeURIComponent(target.name):source.multiStreamUrl(target.name);
-    const frame=document.createElement("iframe");
-    frame.title=label+" voor @"+target.name;
-    frame.setAttribute("sandbox","allow-scripts allow-same-origin allow-presentation");
-    frame.setAttribute("allow","fullscreen; picture-in-picture");
-    frame.setAttribute("credentialless","");
-    frame.allowFullscreen=true;
-    frame.referrerPolicy="no-referrer";
-    frame.src=url;
-    el("placeholder").hidden=true;
-    el("wave").hidden=true;
-    el("stage").classList.add("embedded");
-    el("quality-wrap").hidden=true;
-    el("enlarge").hidden=!embed.requestFullscreen;
-    el("try-tools").hidden=target.explicitExternal;
-    el("retry-multi").hidden=false;
-    el("multi-help").hidden=woef;
-    el("try-tools").title="Open @"+target.name+" via Tik.Tools. Hiervoor geldt een gratis opzoeklimiet.";
-    el("open-player").href=url;
-    el("open-player").hidden=false;
-    screen.dataset.state="frame";
-    status(label+" laden","loading");
-    frame.onload=()=>{
-      // A third-party document loading does not confirm LIVE or playback.
-      if (frame.parentNode===embed) status(label+" · @"+target.name);
+  function toggle(name) {
+    if (!isName(name)) return;
+    const id=name.toLowerCase();
+    saved=saved.includes(id)?saved.filter(n=>n!==id):[id,...saved];
+    try {window.localStorage.setItem(key,JSON.stringify(saved));hint();}
+    catch {hint("Je browser kan favorieten alleen in dit tabblad bewaren.");}
+    mark();
+    render();
+  }
+  function fail(code,message) {
+    const titles={
+      ended:"Uitzending afgelopen",offline:"Momenteel offline",restricted:"Beperkte toegang",
+      denied:"Geen toegang",notfound:"Geen LIVE gevonden",limit:"Opzoeklimiet bereikt",
+      unavailable:"Geen videobron",network:"Geen verbinding",timeout:"Zoeken duurt te lang",
+      service:"Zoekdienst niet beschikbaar",unknown:"Status onbekend",unsupported:"Formaat niet ondersteund",
+      playback:"Afspelen mislukt",finished:"Video afgelopen"
     };
-    embed.hidden=false;
-    embed.replaceChildren(frame);
-    screen.scrollIntoView({block:"nearest"});
+    const refusal=["denied","restricted"].includes(code);
+    const title=titles[code] || titles.unknown;
+    const closed=["offline","ended","finished"].includes(code);
+    show(closed?"ended":"error",title,message,!refusal);
+    status(code==="offline"?"Offline":refusal?"Geen toegang":title,closed?"idle":"error");
+    el("stop").disabled=true;
+    el("full").disabled=true;
+    hide("type",true);
+    text("resolution","");
+    text("again",code==="finished"?"Opnieuw afspelen":"Opnieuw proberen");
   }
-  function alternatives() {
-    if (current?.type!=="tiktok") return;
-    el("switch-player").hidden=current.provider!=="tools";
-    text("options-name","@"+current.name);
-    el("hondje").href="https://hondjewoef.com/live-connect/"+current.name;
-    el("official").href=current.url;
-    el("alternatives").hidden=false;
-  }
-  function playbackState(key,reason) {
-    const byName=current?.type==="tiktok";
-    if (key==="error" || key==="ended") {
-      const ended=key==="ended";
-      if (current) current.played=false;
-      updateProvider();
-      recent.forget(current?.name);
-      el("stop").disabled=true;
-      show(ended?"ended":"error",ended?"Uitzending afgelopen":"Geen beeld beschikbaar",
-        ended?"De videobron heeft het afspelen beëindigd.":
-        reason==="denied"?"De videoserver heeft de toegang geweigerd. De uitzending kan wel live zijn.":
-        "De videobron is verlopen, niet bereikbaar of niet geschikt voor deze browser.",reason!=="denied");
-      status(ended?"Afgelopen":"Afspelen mislukt",ended?"idle":"error");
-      if (ended || !byName) field("live-status",ended?"Afgelopen":"Onbekend");
-      field("resolution",null);
+  function playbackState(state,reason) {
+    if (!active) return;
+    if (state==="ended" || state==="error") {
+      recent.forget(active.name);
       playback.stop();
-      if (!ended && reason!=="denied") alternatives();
+      if (state==="ended") {
+        if (active.testCard) fail("finished","Het FLV-testbeeld is afgespeeld.");
+        else if (active.name) fail("ended","De videobron heeft de uitzending beëindigd.");
+        else fail("finished","De videobron heeft het afspelen beëindigd.");
+      } else if (reason==="denied") fail("denied","De videoserver heeft de toegang geweigerd.");
+      else if (reason==="unsupported") fail("unsupported","De benodigde speler kon niet laden of je browser ondersteunt dit formaat niet.");
+      else fail("playback","De videolink kan verlopen zijn of de videoserver staat afspelen in deze browser niet toe.");
       return;
     }
-    if (key==="loading") {
-      field("resolution",null);
-      show("starting","Video laden","De speler maakt verbinding met de videobron.");
-      status("Video laden","loading");
+    if (state==="loading") {
+      text("resolution","");
+      show("loading","Video laden","Verbinding maken met de videobron…");
+      status("Laden","loading");
       return;
     }
     video.hidden=false;
-    el("placeholder").hidden=true;
+    hide("placeholder",true);
     screen.dataset.state="video";
-    if (key==="playing") {
-      if (current?.provider==="tools") {
-        current.played=true;
-        updateProvider();
-      }
-      status(byName?"LIVE":"Speelt af","success");
-      field("live-status",byName?"LIVE":"Speelt af");
-    } else if (key==="waiting") status("Bufferen","loading");
-    else if (key==="blocked") status("Druk op afspelen");
-    else if (key==="paused") status("Gepauzeerd");
+    el("full").disabled=!(video.requestFullscreen || video.webkitEnterFullscreen);
+    if (state==="playing") {
+      if (active.name) status("LIVE","live");
+      else status(active.testCard?"Testbeeld":"Speelt af","ok");
+    } else if (state==="waiting") status("Bufferen","loading");
+    else if (state==="paused") status("Gepauzeerd");
+    else if (state==="blocked") status("Druk op afspelen");
   }
   const playback=window.createPlayback({video,quality:el("quality"),onState:playbackState,
-    onResolution:(w,h)=>field("resolution",w+" × "+h)});
+    onResolution:(w,h)=>text("resolution",w+" × "+h),
+    onFormat:type=>{text("type",type==="file"?"Video":type.toUpperCase());hide("type",false);}});
   function reset() {
-    ++attempt;
-    controller?.abort();
-    controller=null;
-    current=null;
-    updateProvider();
-    dropFrame();
+    ++version;
+    pending?.abort();
+    pending=null;
+    active=null;
     playback.stop();
-    el("stop").disabled=true;
-    el("alternatives").hidden=true;
     el("watch").disabled=false;
+    el("stop").disabled=true;
+    el("full").disabled=true;
+    hide("type",true);
     details(null);
-    show("idle","Klaar om te kijken","Vul hierboven een naam in om te beginnen.");
-    status("Geen actieve stream");
-  }
-  function hint(value) {
-    el("input-message").hidden=!value;
-    text("input-message",value);
+    show("idle","Klaar om te kijken","Vul een naam in of kies een uitzending.");
+    status("Geen stream");
+    highlight();
   }
   function edit() {
-    if (controller) reset();
-    el("clear").hidden=input.value.length===0;
-    el("paste").hidden=!el("clear").hidden;
-    el("format-row").hidden=true;
+    if (pending || (active && el("stop").disabled)) reset();
+    const empty=!input.value, link=/^(https?:\/\/|(?:www\.|m\.)?tiktok\.com\/)/i.test(input.value.trim());
+    hide("clear",empty);
+    hide("paste",!empty);
+    hide("chain",!link);
+    hide("at",link || input.value.trim().startsWith("@"));
+    hide("format-row",true);
     format.value="auto";
-    if (suggested && inputName()!==suggested) suggested="";
-    updateProvider();
-    hint("");
-    el("again").hidden=true;
+    text("action",link && !inputName()?"Afspelen":"Bekijk LIVE");
+    mark();
+    hint();
   }
-  async function watch() {
-    hint("");
+  async function watch(sample=false) {
+    hint();
     let target;
-    try {target=source.classifySource(input.value,format.value,local);}
-    catch (error) {
-      if (error.code==="format") el("format-row").hidden=false;
+    try {
+      target=sample ? {type:"flv",url:new URL("./testbeeld.flv",location.href).href,testCard:true}
+        :source.classifySource(input.value,format.value,local);
+    } catch (error) {
+      if (error.code==="format") hide("format-row",false);
       hint(error.message);
       return;
     }
-    target.provider=target.type==="tiktok"?playerFor(target.name):"direct";
-    target.explicitExternal=["multi","woef"].includes(provider.value);
-    if (target.name && current?.provider===target.provider && current.name?.toLowerCase()===target.name.toLowerCase() && !el("stop").disabled) {
-      if (!embed.hidden) {
-        current.explicitExternal=target.explicitExternal;
-        el("try-tools").hidden=target.explicitExternal;
-        screen.scrollIntoView({block:"nearest"});
-      }
-      if (!video.hidden && video.paused) video.play().catch(()=>status("Druk op afspelen"));
+    if (target.name && target.name.toLowerCase()===active?.name?.toLowerCase() && !el("stop").disabled) {
+      if (!video.hidden && video.paused) video.play().catch(()=>{if(!video.hidden) status("Druk op afspelen");});
+      screen.scrollIntoView({block:"nearest"});
       return;
     }
     reset();
-    current=target;
+    const token=version;
+    active=target;
+    highlight();
     el("stop").disabled=false;
     video.muted=true;
-    if (target.type!=="tiktok") {
-      details({displayName:"Directe video",byline:new URL(target.url).hostname},"Laden");
+    screen.scrollIntoView({block:"nearest"});
+    if (!target.name) {
+      details({displayName:sample?"FLV-testbeeld":"Directe video",title:sample?"12 seconden · Zonder geluid":new URL(target.url).hostname});
       playback.open([target]);
       return;
     }
-    if (target.provider==="multi" || target.provider==="woef") {
-      openExternal(target);
-      return;
-    }
-    const token=attempt, name=target.name;
-    const abort=controller=new AbortController();
-    const timer=setTimeout(()=>abort.abort(),22000);
-    details({name},"Controleren");
-    status("LIVE zoeken","loading");
-    show("starting","LIVE zoeken","Tik.Tools zoekt de openbare uitzending van @"+name+".");
+    const name=target.name, controller=pending=new AbortController();
+    const timer=setTimeout(()=>controller.abort(),22000);
+    details({name});
+    show("loading","LIVE zoeken","Openbare uitzending van @"+name+" controleren…");
+    status("Controleren","loading");
     el("watch").disabled=true;
     try {
-      const listing=directory.match(name);
-      // The listing can include a handle without current media URLs.
-      const room=listing?.sources.length ? listing : await recent.get(name,abort.signal);
-      if (token!==attempt) return;
-      details(room,"LIVE");
+      const room=await recent.get(name,controller.signal);
+      if (version!==token) return;
+      if (controller.signal.aborted) return fail("timeout","Probeer het later opnieuw.");
+      details(room);
       if (room.sources.length) playback.open(room.sources);
-      else {
-        show("error","LIVE gevonden","Voor deze uitzending is geen openbare videolink beschikbaar.",true);
-        status("Geen videobron","error");
-        el("stop").disabled=true;
-        alternatives();
-      }
-    } catch (error) {
-      if (token!==attempt) return;
-      const closed=["ended","offline","notfound"].includes(error.code);
-      const limited=error.code==="restricted";
-      const label=({ended:"Afgelopen",offline:"Offline",restricted:"Beperkte toegang"})[error.code] || "Onbekend";
-      const title=({ended:"Uitzending afgelopen",offline:"Momenteel offline",notfound:"Geen LIVE gevonden",
-        limit:"Opzoeklimiet bereikt",restricted:"Beperkte toegang",unavailable:"Stream nog niet beschikbaar",
-        timeout:"Zoeken duurde te lang",network:"Geen verbinding",denied:"Geen toegang",service:"Zoekdienst tijdelijk bezet"})[error.code] || "LIVE-status onbekend";
-      field("live-status",label);
-      show(closed?"ended":"error",title,error.message,!limited);
-      status(closed || limited ? title : "Controle mislukt",closed?"idle":"error");
-      el("stop").disabled=true;
-      if (!limited && !closed && error.code!=="denied") alternatives();
+      else fail("unavailable","De maker is live, maar er is geen openbare videolink beschikbaar.");
+    } catch(error) {
+      if (version!==token) return;
+      if (controller.signal.aborted) fail("timeout","De zoekdienst reageert niet op tijd.");
+      else fail(error.code,error.code?error.message:"De status van deze LIVE kon niet worden vastgesteld.");
     } finally {
       clearTimeout(timer);
-      if (token===attempt) {controller=null;el("watch").disabled=false;}
+      if (version===token) {
+        pending=null;
+        el("watch").disabled=false;
+      }
     }
   }
 
-  form.addEventListener("submit",event=>{event.preventDefault(); void watch();});
+  function node(tag,cls,value) {
+    const n=document.createElement(tag);
+    n.className=cls;
+    if (value) n.textContent=value;
+    return n;
+  }
+  function symbol(id) {
+    const svg=document.createElementNS("http://www.w3.org/2000/svg","svg");
+    const ref=document.createElementNS("http://www.w3.org/2000/svg","use");
+    ref.setAttribute("href","#i-"+id);
+    svg.setAttribute("class","icon");
+    svg.setAttribute("aria-hidden","true");
+    svg.append(ref);
+    return svg;
+  }
+  function channel(item) {
+    const {name,viewers,displayName}=item, id=name.toLowerCase();
+    const row=node("div","row"), btn=node("button","channel");
+    row.dataset.name=id;
+    btn.type="button";
+    btn.title="Bekijk @"+name;
+    const initials=name.replace(/[._]/g,"").slice(0,2).toUpperCase() || "@";
+    const avatar=node("span","avatar",initials);
+    avatar.setAttribute("aria-hidden","true");
+    avatar.style.setProperty("--h",String([...id].reduce((v,c)=>(v*31+c.charCodeAt(0))%360,11)));
+    const who=node("span","who"), sub=node("small");
+    who.append(node("b","",displayName || "@"+name));
+    if (viewers!=null) sub.append(symbol("eye"),count.format(viewers)+(viewers===1?" kijker":" kijkers"));
+    else sub.textContent=displayName?"@"+name:favourites?"Status controleren":"Bekijk LIVE";
+    who.append(sub);
+    btn.append(avatar,who);
+    btn.onclick=()=>{input.value="@"+name; edit(); form.requestSubmit();};
+    const star=node("button","star");
+    star.type="button";
+    star.append(symbol("star"));
+    updateStar(star,id);
+    star.onclick=()=>toggle(id);
+    row.append(btn,star);
+    return row;
+  }
+  function highlight() {
+    for (const row of list.children) row.classList.toggle("active",!!active?.name && row.dataset.name===active.name.toLowerCase());
+  }
+  function render() {
+    el("live-tab").setAttribute("aria-pressed",String(!favourites));
+    el("fav-tab").setAttribute("aria-pressed",String(favourites));
+    const items=favourites?saved.map(name=>({name})):rows;
+    hide("reload",favourites);
+    el("reload").disabled=busy;
+    if (items.length) list.replaceChildren(...items.map(channel));
+    else {
+      const box=node("div","blank");
+      box.append(symbol(favourites?"star":"radio"),
+        node("b","",favourites?"Nog geen favorieten":busy?"Kanalen ophalen…":"Lijst niet beschikbaar"),
+        node("span","",favourites?"Klik op de ster naast een naam om die hier te bewaren.":busy?"":"Je kunt wel zelf een naam of link invullen."));
+      list.replaceChildren(box);
+    }
+    highlight();
+    text("list-note",favourites?"Bewaard op dit apparaat":busy?"Lijst laden…":updated?"Tik.Tools · "+clock.format(updated):"Tik.Tools");
+  }
+  async function refresh(manual=false) {
+    if (busy || document.hidden || favourites) return;
+    recent.prune();
+    if (updated && directory.fresh) {
+      if (manual) text("list-note","Volgende update om "+clock.format(updated+300000));
+      return;
+    }
+    busy=true;render();
+    try {rows=await directory.load();}
+    catch {rows=[];}
+    updated=rows.length?Date.now():0;
+    busy=false;render();
+    if (manual && !rows.length && !favourites) text("list-note","Probeer het straks opnieuw");
+  }
+  function selectList(fav) {
+    favourites=fav;
+    list.scrollTop=0;
+    render();
+    if (!fav) void refresh();
+  }
+  el("live-tab").onclick=()=>selectList(false);
+  el("fav-tab").onclick=()=>selectList(true);
+  el("reload").onclick=()=>refresh(true);
+  el("save").onclick=()=>toggle(inputName());
+  form.addEventListener("submit",event=>{event.preventDefault();void watch();});
   input.addEventListener("input",edit);
-  format.addEventListener("change",()=>hint(""));
-  provider.addEventListener("change",updateProvider);
-  // The embedded player cannot report success or failure to its parent.
-  // Switch only on request, and keep the switch scoped to the displayed name.
-  el("retry-multi").onclick=()=>{
-    if (!["multi","woef"].includes(current?.provider) || embed.hidden) return;
-    // A user-requested reload always targets the embedded creator. It never
-    // re-submits the form, whose name or preferred provider may have changed.
-    openExternal(current);
-  };
-  el("try-tools").onclick=()=>{
-    if (current?.provider!=="multi" || embed.hidden || current.explicitExternal) return;
-    input.value="@"+current.name;
-    suggested=current.name.toLowerCase();
-    provider.value="auto";
-    edit();
-    form.requestSubmit();
-  };
-  el("switch-player").onclick=()=>{
-    if (current?.provider!=="tools" || el("alternatives").hidden) return;
-    input.value="@"+current.name;
-    provider.value="multi";
-    suggested="";
-    edit();
-    form.requestSubmit();
-  };
-  el("enlarge").onclick=async()=>{
-    try { await embed.requestFullscreen(); }
-    catch { status("Volledig scherm niet beschikbaar"); }
-  };
-  el("stop").onclick=reset;
-  el("again").onclick=()=>form.requestSubmit();
-  el("clear").onclick=()=>{input.value=""; edit(); input.focus();};
+  format.addEventListener("change",()=>hint());
+  el("clear").onclick=()=>{input.value="";edit();input.focus();};
   el("paste").onclick=async()=>{
     try {
-      const clip=(await navigator.clipboard.readText()).trim();
-      if (!clip || clip.length>input.maxLength) throw Error();
-      input.value=clip;
-      edit();
-    } catch {hint("Plak de naam of link handmatig in het invoerveld.");}
+      const pasted=(await navigator.clipboard.readText()).trim();
+      if (!pasted || pasted.length>input.maxLength) throw Error();
+      input.value=pasted;edit();
+    } catch {hint("Plak de naam of link zelf in het invoerveld.");}
     input.focus();
+  };
+  el("stop").onclick=reset;
+  el("again").onclick=()=>{if (active?.testCard) void watch(true); else form.requestSubmit();};
+  el("sample").onclick=()=>watch(true);
+  el("go").onclick=()=>{if (input.value.trim()) form.requestSubmit();else input.focus();};
+  el("full").onclick=async()=>{
+    try { if (video.requestFullscreen) await video.requestFullscreen(); else video.webkitEnterFullscreen(); }
+    catch {hint("Volledig scherm is niet beschikbaar in deze browser.");}
   };
   el("info").onclick=()=>el("guide").showModal();
   el("close").onclick=()=>el("guide").close();
   window.addEventListener("pagehide",()=>{recent.clear();reset();});
-  reset();
-  edit();
+  document.addEventListener("visibilitychange",()=>refresh());
+  setInterval(()=>refresh(),60000);
+  const match=/^#(?:(?:multi|tools|woef)\/)?@([a-z0-9._]{1,24})$/i.exec(location.hash);
+  if (match && isName(match[1])) input.value="@"+match[1];
+  reset();edit();render();void refresh();
 
-  function element(tag,style,value) {
-    const node=document.createElement(tag);
-    node.className=style;
-    node.textContent=value;
-    return node;
-  }
-  async function refresh() {
-    recent.prune();
-    // An external player bookmark must not contact Tik.Tools on load or refresh.
-    if (externalLink || provider.value==="woef" || document.hidden || directory.fresh) return;
-    el("selection").hidden=true;
-    const rows=await directory.load();
-    el("channels").replaceChildren(...rows.map(row=>{
-      const button=element("button","channel","");
-      const person=element("span","person","");
-      const subtitle=!row.viewers ? "@"+row.name : count.format(row.viewers)+(row.viewers===1?" kijker":" kijkers");
-      person.append(element("strong","",row.displayName || row.name),element("span","",subtitle));
-      button.title="@"+row.name+(!row.viewers?"":" · "+count.format(row.viewers)+" kijkers");
-      button.type="button";
-      button.append(element("span","initial",row.name[0].toUpperCase()),person);
-      button.onclick=()=>{
-        input.value="@"+row.name;
-        edit();
-        form.requestSubmit();
-        screen.scrollIntoView({block:"center"});
-      };
-      return button;
-    }));
-    el("selection").hidden=rows.length===0;
-  }
-  document.addEventListener("visibilitychange",refresh);
-  void refresh();
-  setInterval(refresh,30000);
-
-  // The waves are a static illustration, redrawn only on resize.
+  // Two ribbons form the backdrop of the idle player. No animation loop.
   const canvas=el("wave");
   function paint() {
     const w=canvas.clientWidth,h=canvas.clientHeight,dpr=Math.min(window.devicePixelRatio || 1,2);
     if (!w || !h) return;
-    canvas.width=Math.round(w*dpr);
-    canvas.height=Math.round(h*dpr);
+    canvas.width=w*dpr;canvas.height=h*dpr;
     const ctx=canvas.getContext("2d");
     if (!ctx) return;
-    ctx.scale(dpr,dpr);
-    const ink=ctx.createLinearGradient(0,0,w,0);
-    for (const [pos,color] of [[0,"#43ddb381"],[.18,"#50ecd599"],[.39,"#4cb6c32c"],
-      [.51,"#87a0f00c"],[.62,"#6675f127"],[.82,"#798cff9b"],[1,"#aa86f49a"]]) ink.addColorStop(pos,color);
-    ctx.strokeStyle=ink;
-    ctx.lineWidth=.85;
-    for (let i=0;i<30;i++) {
-      const p=i/29;
-      ctx.globalAlpha=.36+.55*Math.sin(p*Math.PI);
+    ctx.scale(dpr*w/800,dpr*h/450);
+    const gradient=ctx.createLinearGradient(0,0,800,0);
+    for (const [pos,color] of [[0,"#27e4ef"],[.17,"#45baf3"],[.32,"#817fff77"],[.49,"#865afe22"],
+      [.64,"#b359fc55"],[.81,"#f444a6"],[1,"#ff395d"]]) gradient.addColorStop(pos,color);
+    ctx.strokeStyle=gradient;
+    for(let i=0;i<46;i++){
+      const t=i/45;
+      ctx.globalAlpha=.14+.46*Math.pow(Math.sin(Math.PI*(t+.1)),2);
+      ctx.lineWidth=.85;
       ctx.beginPath();
-      ctx.moveTo(-2,h*(.42+.20*p));
-      ctx.bezierCurveTo(w*.16,h*(-.01+.83*p),w*.26,h*(.85-.69*p),w*.5,h*(.38+.08*p));
-      ctx.bezierCurveTo(w*.73,h*(.05+.87*p),w*.84,h*(.91-.95*p),w+2,h*(.45+.12*p));
+      ctx.moveTo(-5,150+154*t);
+      ctx.bezierCurveTo(95,375-265*t,144,6+290*t,266,171+40*t);
+      ctx.bezierCurveTo(390,323-144*t,483,68+170*t,584,190+12*t);
+      ctx.bezierCurveTo(685,330-276*t,739,47+295*t,806,195+66*t);
       ctx.stroke();
     }
   }

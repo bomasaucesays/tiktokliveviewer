@@ -1,5 +1,5 @@
 "use strict";
-function createPlayback({video, quality, onState, onResolution}) {
+function createPlayback({video, quality, onState, onResolution, onFormat}) {
   const host=typeof window==="undefined" ? globalThis : window;
   let current=null, sources=[];
   video.controls=true;
@@ -75,7 +75,7 @@ function createPlayback({video, quality, onState, onResolution}) {
       if (!active()) return;
       if (hasBackup && !denied(error)) return start(index,true);
       stop();
-      onState("error",denied(error)?"denied":"unavailable");
+      onState("error",denied(error)?"denied":error?.unsupported?"unsupported":"unavailable");
     };
     const state=key=>{
       if (!active() || key===run.state) return;
@@ -127,6 +127,7 @@ function createPlayback({video, quality, onState, onResolution}) {
     listen(video,"pause",()=>{if (video.paused && !video.ended && run.started) state("paused");});
     listen(video,"ended",()=>state("ended"));
     listen(video,"error",()=>{if(video.error) run.fail(video.error);});
+    onFormat?.(item.type);
     state("loading");
     if (!active()) return;
     try {
@@ -146,7 +147,8 @@ function createPlayback({video, quality, onState, onResolution}) {
       } else if (item.type==="flv" && host.mpegts?.isSupported()) {
         const api=host.mpegts;
         const player=api.createPlayer({
-          type:"flv",url:item.url,isLive:true,cors:true,withCredentials:false
+          type:"flv",url:item.url,isLive:!item.testCard,cors:true,withCredentials:false,
+          ...(item.testCard ? {hasAudio:false,hasVideo:true} : {})
         },{enableWorker:false,enableStashBuffer:false,autoCleanupSourceBuffer:true,referrerPolicy:"no-referrer"});
         run.destroy=()=>player.destroy();
         listen(player,api.Events.ERROR,(type,detail,info)=>run.fail(info || detail || type));
@@ -172,7 +174,7 @@ function createPlayback({video, quality, onState, onResolution}) {
       } else if (item.type==="file" || (item.type==="hls" && video.canPlayType("application/vnd.apple.mpegurl"))) {
         video.src=item.url;
         void play();
-      } else run.fail();
+      } else run.fail({unsupported:true});
     } catch (error) {run.fail(error);}
   }
   menu([[0,"Automatisch"]],0);
