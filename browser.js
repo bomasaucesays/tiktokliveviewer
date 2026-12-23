@@ -173,7 +173,7 @@
     highlight();
     el("stop").disabled=false;
     video.muted=true;
-    screen.scrollIntoView({block:"nearest"});
+    screen.parentElement?.scrollIntoView({block:"nearest"});
     if (!target.name) {
       details({displayName:sample?"FLV-testbeeld":"Directe video",title:sample?"12 seconden · Zonder geluid":new URL(target.url).hostname});
       playback.open([target]);
@@ -190,10 +190,16 @@
       if (version!==token) return;
       if (controller.signal.aborted) return fail("timeout","Probeer het later opnieuw.");
       details(room);
+      const entry=rows.find(item=>item.name.toLowerCase()===name.toLowerCase());
+      if (entry && room.viewers>0) {entry.viewers=room.viewers;render();}
       if (room.sources.length) playback.open(room.sources);
       else fail("unavailable","De maker is live, maar er is geen openbare videolink beschikbaar.");
     } catch(error) {
       if (version!==token) return;
+      if (["offline","ended","denied","restricted"].includes(error.code)) {
+        rows=rows.filter(item=>item.name.toLowerCase()!==name.toLowerCase());
+        render();
+      }
       if (controller.signal.aborted) fail("timeout","De zoekdienst reageert niet op tijd.");
       else fail(error.code,error.code?error.message:"De status van deze LIVE kon niet worden vastgesteld.");
     } finally {
@@ -232,8 +238,8 @@
     avatar.style.setProperty("--h",String([...id].reduce((v,c)=>(v*31+c.charCodeAt(0))%360,11)));
     const who=node("span","who"), sub=node("small");
     who.append(node("b","",displayName || "@"+name));
-    if (viewers!=null) sub.append(symbol("eye"),count.format(viewers)+(viewers===1?" kijker":" kijkers"));
-    else sub.textContent=displayName?"@"+name:favourites?"Status controleren":"Bekijk LIVE";
+    if (viewers>0) sub.append(symbol("eye"),count.format(viewers)+(viewers===1?" kijker":" kijkers"));
+    else sub.textContent=displayName && displayName!=="@"+name?"@"+name:favourites?"Status controleren":"Bekijk LIVE";
     who.append(sub);
     btn.append(avatar,who);
     btn.onclick=()=>{input.value="@"+name; edit(); form.requestSubmit();};
@@ -266,8 +272,8 @@
     text("list-note",favourites?"Bewaard op dit apparaat":busy?"Lijst laden…":updated?"Tik.Tools · "+clock.format(updated):"Tik.Tools");
   }
   async function refresh(manual=false) {
-    if (busy || document.hidden || favourites) return;
     recent.prune();
+    if (busy || document.hidden || favourites) return;
     if (updated && directory.fresh) {
       if (manual) text("list-note","Volgende update om "+clock.format(updated+300000));
       return;

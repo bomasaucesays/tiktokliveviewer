@@ -185,7 +185,7 @@ test("Expliciet offline, onbekend en niet toegankelijk blijven verschillend",()=
   assert.throws(()=>parseRoom(room({requiresLogin:true}),"demo"),{code:"restricted"});
 });
 
-function boot({hash="",lookup,localStorage}={}) {
+function boot({hash="",lookup,localStorage,channels}={}) {
   const fs=require("node:fs"),vm=require("node:vm");
   const html=fs.readFileSync(require.resolve("./index.html"),"utf8");
   const script=fs.readFileSync(require.resolve("./browser.js"),"utf8");
@@ -200,9 +200,9 @@ function boot({hash="",lookup,localStorage}={}) {
     focus(){}
   }
   const dom=Object.fromEntries(Array.from(html.matchAll(/\bid="([^"]+)"/g),v=>[v[1],new Node()]));
-  const document={hidden:true,addEventListener(){},createElement:()=>new Node(),createElementNS:()=>new Node(),getElementById:id=>dom[id]};
+  const document={hidden:!channels,addEventListener(){},createElement:()=>new Node(),createElementNS:()=>new Node(),getElementById:id=>dom[id]};
   let queries=0,direct=[],state;
-  const LiveSource={...require("./public-live.js"),directory:()=>({load:async()=>[]}),
+  const LiveSource={...require("./public-live.js"),directory:()=>({load:async()=>channels||[]}),
     recentRooms:()=>({get:async(name,signal)=>{queries++;return lookup(name,signal);},prune(){},forget(){},clear(){}})};
   const window={LiveSource,localStorage,addEventListener(){},createPlayback:({onState})=>{
     state=onState;return {stop(){direct=[];},open(list){direct=list;}};
@@ -294,4 +294,14 @@ test("Favorieten bewaren alleen namen en starten geen opzoekingen",()=>{
   next.dom.channels.children[0].children[1].onclick();
   assert.deepEqual([...data.values()],["[]"]);
   assert.equal(next.queries,0);
+});
+
+test("De lijst toont de gebruikersnaam bij een nulwaarde en de actuele teller bij afspelen",async()=>{
+  const app=boot({channels:[{name:"demo",displayName:"Maker",viewers:0}],lookup:name=>({...lookup(name),viewers:41})});
+  await tick();
+  const subtitle=()=>app.dom.channels.children[0].children[0].children[1].children[1];
+  assert.equal(subtitle().textContent,"@demo");
+  app.submit("@demo");
+  await tick();
+  assert.equal(subtitle().children[1],"41 kijkers");
 });

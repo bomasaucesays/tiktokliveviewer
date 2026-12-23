@@ -8,13 +8,13 @@
   <meta name="description" content="Bekijk openbare TikTok LIVE-uitzendingen of open een directe videolink in Livekamer.">
   <title>Livekamer · TikTok LIVE kijken</title>
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='9' fill='%23ff355e'/%3E%3Cpath d='M11 8v16l13-8z' fill='white'/%3E%3C/svg%3E">
-  <link rel="stylesheet" href="browser.css?v=20">
+  <link rel="stylesheet" href="browser.css?v=21">
   <script defer src="https://cdn.jsdelivr.net/npm/mpegts.js@1.8.2/dist/mpegts.min.js" crossorigin="anonymous"></script>
   <script defer src="https://cdn.jsdelivr.net/npm/hls.js@1.5.18/dist/hls.min.js" crossorigin="anonymous"></script>
   <script defer src="https://cdn.jsdelivr.net/npm/dashjs@4.7.4/dist/dash.all.min.js" crossorigin="anonymous"></script>
   <script defer src="public-live.js?v=20"></script>
   <script defer src="playback.js?v=20"></script>
-  <script defer src="browser.js?v=20"></script>
+  <script defer src="browser.js?v=21"></script>
 </head>
 <body>
   <svg width="0" height="0" aria-hidden="true" style="position:absolute">
@@ -36,7 +36,7 @@
     <symbol id="i-bars" viewBox="0 0 24 24"><path d="M3 19V9h4v10Zm7 0V4h4v15Zm7 0v-7h4v7Z"/></symbol>
   </svg>
   <style>
-    #live-alerts{position:sticky;top:0;z-index:20;background:#141829;color:#e9ecff;border-bottom:1px solid #343953;font:500 14px/1.45 system-ui;padding:9px 4%;display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:8px 16px}
+    #live-alerts{position:relative;z-index:20;background:#141829;color:#e9ecff;border-bottom:1px solid #343953;font:500 14px/1.45 system-ui;padding:9px 4%;display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:8px 16px}
     #live-alerts[hidden],#live-alerts [hidden]{display:none!important}
     #live-alerts button{font:inherit;color:inherit;cursor:pointer;background:transparent;border:0;text-decoration:underline;padding:4px}
     #live-alerts .onair{display:inline-block;background:#72ebde;color:#092322;border-radius:20px;text-decoration:none;padding:7px 14px;font-weight:700;overflow-wrap:anywhere}
@@ -47,7 +47,7 @@
     #watch-guide ol{padding-left:22px;line-height:1.55}
     #watch-guide li{margin:6px 0}
     #live-alerts #download-watch,#live-alerts #watch-control{background:#72ebde;color:#092322;border-radius:20px;text-decoration:none;padding:7px 14px;font-weight:700}
-    @media(max-width:720px){#live-alerts:has(details[open]){position:relative}#live-alerts{gap:6px 12px;font-size:13px}}
+    @media(max-width:810px){#live-alerts{position:relative}#live-alerts{gap:6px 12px;font-size:13px}}
   </style>
   <aside id="live-alerts" hidden aria-label="LIVE-meldingen">
     <div id="alert-list" aria-live="polite"></div>
