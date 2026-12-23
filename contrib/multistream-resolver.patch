@@ -1,0 +1,137 @@
+diff --git a/public/api/tiktok-resolve.php b/public/api/tiktok-resolve.php
+--- a/public/api/tiktok-resolve.php
++++ b/public/api/tiktok-resolve.php
+@@ -558,16 +558,22 @@
+         return empty_result($state, $username, $result['error']);
+     }
+ 
+-    if ($result['body'] === null) {
++    if ($result['httpCode'] !== 200 || $result['body'] === null) {
+         log_tiktok_diagnostics($diagnostics, 'upstream_http_error');
+         return empty_result('upstream_http_error', $username, "HTTP {$result['httpCode']}");
+     }
+ 
+     $json = $result['body'];
+ 
+-    if (($json['statusCode'] ?? null) !== 0) {
+-        log_tiktok_diagnostics($diagnostics, 'invalid_creator');
+-        return empty_result('invalid_creator', $username, (string) ($json['message'] ?? 'unknown'));
++    $code = $json['statusCode'] ?? null;
++    if ($code !== 0 && $code !== '0') {
++        // Only a definitive negative lookup belongs in the one-hour creator cache.
++        $message = $json['message'] ?? $json['statusMsg'] ?? null;
++        $notFound = $message === 'user_not_found'
++            && (is_int($code) || is_string($code)) && preg_match('/^[1-9][0-9]*$/D', (string) $code);
++        $state = $notFound ? 'invalid_creator' : 'provider_error';
++        log_tiktok_diagnostics($diagnostics, $state);
++        return empty_result($state, $username, $notFound ? 'user_not_found' : 'unexpected_status');
+     }
+     $diagnostics['creator_resolved'] = true;
+ 
+@@ -582,6 +588,7 @@
+     $diagnostics['room_id_found'] = is_string($roomId) || is_int($roomId);
+ 
+     $roomStatus = $room['status'] ?? null;
++    if ($roomStatus === '2' || $roomStatus === '4') $roomStatus = (int) $roomStatus;
+     $diagnostics['live_status'] = $roomStatus === 2 ? 'live' : ($roomStatus === 4 ? 'offline' : 'unknown');
+ 
+     if ($roomStatus === 4) {
+@@ -589,16 +596,22 @@
+         return tiktok_attach_avatar(empty_result('offline', $username, null, $room['title'] ?? null), $json, $username);
+     }
+ 
++    if ($roomStatus !== 2) {
++        log_tiktok_diagnostics($diagnostics, 'provider_error');
++        return empty_result('provider_error', $username, 'unknown_live_status');
++    }
++
+     $hevcRaw = $room['hevcStreamData']['pull_data']['stream_data'] ?? null;
+-    $diagnostics['hevc_available'] = is_string($hevcRaw) && $hevcRaw !== '';
++    $diagnostics['hevc_available'] = is_array($hevcRaw) || (is_string($hevcRaw) && $hevcRaw !== '');
+ 
+     $streamDataRaw = $room['streamData']['pull_data']['stream_data'] ?? null;
+     $qualities = [];
+     $expiresAt = null;
+     $primaryState = 'no_stream_data'; // provisional — only used if we end up with zero qualities
+ 
+-    if (is_string($streamDataRaw) && $streamDataRaw !== '') {
+-        $parsed = json_decode($streamDataRaw, true);
++    // The outer JSON decoder may already have converted stream_data to an array.
++    if (is_array($streamDataRaw) || (is_string($streamDataRaw) && $streamDataRaw !== '')) {
++        $parsed = is_array($streamDataRaw) ? $streamDataRaw : json_decode($streamDataRaw, true);
+         if (is_array($parsed) && isset($parsed['data']) && is_array($parsed['data'])) {
+             $extracted = extract_qualities_from_stream_data($parsed['data']);
+             $qualities = $extracted['qualities'];
+@@ -614,8 +627,8 @@
+     // TikTok sometimes publishes only HEVC pull URLs for a confirmed-live
+     // room. Standard H.264 candidates remain the first choice; HEVC is
+     // exposed only when the standard payload produced nothing playable.
+-    if (empty($qualities) && is_string($hevcRaw) && $hevcRaw !== '') {
+-        $parsedHevc = json_decode($hevcRaw, true);
++    if (empty($qualities) && $diagnostics['hevc_available']) {
++        $parsedHevc = is_array($hevcRaw) ? $hevcRaw : json_decode($hevcRaw, true);
+         if (is_array($parsedHevc) && isset($parsedHevc['data']) && is_array($parsedHevc['data'])) {
+             $extractedHevc = extract_qualities_from_stream_data($parsedHevc['data']);
+             if (!empty($extractedHevc['qualities'])) {
+@@ -637,10 +650,12 @@
+ 
+         if ($fallback['error'] !== null) {
+             $diagnostics['fallback_result'] = $fallback['error'] === 'timeout' ? 'timeout' : 'transport_error';
+-        } elseif ($fallback['body'] === null) {
++        } elseif ($fallback['httpCode'] !== 200 || $fallback['body'] === null) {
+             $diagnostics['fallback_result'] = "http_{$fallback['httpCode']}";
+         } else {
+-            $fallbackUrl = extract_fallback_live_url($fallback['body']);
++            $fallbackCode = $fallback['body']['statusCode'] ?? null;
++            $fallbackUrl = ($fallbackCode === 0 || $fallbackCode === '0')
++                ? extract_fallback_live_url($fallback['body']) : null;
+             if ($fallbackUrl !== null) {
+                 $qualities[] = ['id' => 'fallback-hls', 'protocol' => 'hls', 'url' => $fallbackUrl];
+                 $diagnostics['hls_candidates']++;
+diff --git a/tests/tiktok-resolve-unit.test.php b/tests/tiktok-resolve-unit.test.php
+--- a/tests/tiktok-resolve-unit.test.php
++++ b/tests/tiktok-resolve-unit.test.php
+@@ -248,7 +248,34 @@
+ 
+ set_transport(fixed_transport(200, ['statusCode' => 1, 'message' => 'user_not_found']));
+ $invalid = resolve_tiktok_live('nosuchuser');
+-check($invalid['live'] === false && $invalid['state'] === 'invalid_creator', 'non-zero statusCode resolves to invalid_creator');
++check($invalid['live'] === false && $invalid['state'] === 'invalid_creator', 'explicit user_not_found resolves to invalid_creator');
++
++// An unexpected status must not enter the one-hour invalid_creator cache.
++$decoded = ['data' => ['hd' => ['main' => ['flv' => 'https://cdn.example/hd.flv']]]];
++$publicRoom = ['status' => 2, 'streamData' => ['pull_data' => ['stream_data' => $decoded]]];
++foreach ([
++    [], ['statusCode' => false], ['statusCode' => ''], ['statusCode' => 1],
++    ['statusCode' => 403, 'message' => 'login_required'], ['statusCode' => '429'],
++    ['message' => 'user_not_found'], ['statusCode' => 1, 'message' => []],
++] as $errorBody) {
++    set_transport(fixed_transport(200, $errorBody + ['data' => ['liveRoom' => $publicRoom]]));
++    $result = resolve_tiktok_live('creator');
++    check(!$result['live'] && $result['state'] === 'provider_error', 'unknown or denied status fails without negative caching');
++}
++set_transport(fixed_transport(403, ['statusCode' => 0, 'data' => ['liveRoom' => $publicRoom]]));
++check(resolve_tiktok_live('creator')['state'] === 'upstream_http_error', 'an HTTP denial overrides a success-shaped body');
++
++foreach (['streamData', 'hevcStreamData'] as $field) {
++    $decodedRoom = ['status' => '2', $field => ['pull_data' => ['stream_data' => $decoded]]];
++    set_transport(fixed_transport(200, ['statusCode' => '0', 'data' => ['liveRoom' => $decodedRoom]]));
++    $result = resolve_tiktok_live('creator');
++    check($result['live'] && $result['qualities'][0]['id'] === 'hd', "accepts decoded {$field} for an active room");
++}
++foreach (['4' => 'offline', 'unknown' => 'provider_error'] as $status => $expected) {
++    $inactive = ['status' => (string) $status] + $publicRoom;
++    set_transport(fixed_transport(200, ['statusCode' => 0, 'data' => ['liveRoom' => $inactive]]));
++    check(resolve_tiktok_live('creator')['state'] === $expected, 'inactive rooms ignore residual stream data');
++}
+ 
+ // --- resolve_tiktok_live: missing liveRoom ------------------------------------
+ 
+@@ -387,6 +414,7 @@
+     ], 'error' => null],
+     'https://www.tiktok.com/api/live/detail/' => fn() => ['httpCode' => 200, 'body' => [
+         'statusCode' => 10201,
++        'liveUrl' => 'https://cdn.example/stale.m3u8', // A stale URL must not override a nonzero status.
+         'statusMsg' => 'live detail API is deprecated',
+     ], 'error' => null],
+ ]));

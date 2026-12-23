@@ -151,3 +151,10 @@ dialog p{font-size:15px;color:#b8c5d6;line-height:1.55;margin:6px 0 0}
   #provider-hint{flex:1;min-width:100px}
   #remember-tools{width:100%;text-align:left}
 }
+
+#retry-multi{font-size:14px;color:var(--accent)}
+#multi-help{border-top:1px solid var(--border);padding:13px 18px;font-size:14px;color:var(--muted);line-height:1.55}
+#multi-help summary{cursor:pointer;color:#c5d2e3;font-weight:550}
+#multi-help summary:hover{color:var(--accent)}
+#multi-help p{margin:8px 0 0;max-width:76ch}
+@media(max-width:570px){#retry-multi{font-size:12px;padding:8px}#multi-help{font-size:13px;padding:12px}}

@@ -6,11 +6,21 @@
 
 1. Vul een gebruikersnaam, `@naam`, volledige profiellink of LIVE-link in. Bij een verkorte deellink heb je de naam nodig.
 2. Kies **LIVE bekijken**. Bij **Automatisch** opent zonder eigen voorkeur [MultiStream](https://multistream.cc/) in de pagina. Klik zo nodig op **Enter** of op afspelen. Met **Stop** sluit je de hele speler.
-3. Krijg je geen beeld in MultiStream? Klik onder de speler op **Geen beeld? Probeer Tik.Tools**. Je kunt ook **Tik.Tools** kiezen en op **LIVE bekijken** klikken. In deze modus kun je de beeldkwaliteit aanpassen als er meerdere kwaliteiten beschikbaar zijn. Deze optie heeft een eigen zoeklimiet.
+3. Krijg je geen beeld in MultiStream? Bij **Automatisch** kun je onder de speler op **Geen beeld? Probeer Tik.Tools** klikken. Je kunt ook **Tik.Tools** kiezen en op **LIVE bekijken** klikken. In deze modus kun je de beeldkwaliteit aanpassen als er meerdere kwaliteiten beschikbaar zijn. Deze optie heeft een eigen zoeklimiet.
 4. Als de video via Tik.Tools speelt, klik je desgewenst op **Onthoud Tik.Tools voor dit profiel**. Bij **Automatisch** kiest Livekamer daarna op deze browser Tik.Tools voor die naam. Andere profielen blijven bij MultiStream. Een handmatig gekozen speler heeft voorrang. Vul de naam in en kies **Voorkeur wissen** om de instelling te verwijderen.
 5. Met een directe HTTPS-videolink gebruikt Livekamer de eigen speler voor HLS, FLV, MPEG-DASH, MP4 of WebM.
 
 Een link zoals `#tools/@demo` aan het einde van het pagina-adres vult dat openbare profiel in en selecteert Tik.Tools voor die naam. De pagina doet pas een profielopzoeking na een klik op **LIVE bekijken**. Een link slaat zelf geen voorkeur op.
+
+Met `#multi/@demo` kiest de pagina **MultiStream** voor het ingevulde profiel. Deze link negeert de opgeslagen Tik.Tools-voorkeur, laat de internationale lijst weg en opent geen kanaal voordat je zelf op **LIVE bekijken** klikt. Handmatig wisselen blijft mogelijk. De knop **Opnieuw laden** vraagt alleen het getoonde kanaal opnieuw op via MultiStream, ook als je intussen een andere naam hebt getypt.
+
+De melding “This TikTok creator couldn't be found” kan ook volgen op een tijdelijke fout bij het opzoeken van de naam. [MultiStream kan deze uitkomst tot een uur bewaren](https://github.com/designdelulu/multistream/blob/master/docs/TIKTOK.md#resolver-safety-production-endpoint). Livekamer kan die servercache niet verversen. De melding “playback could not be resolved” betekent dat MultiStream geen bruikbare videobron heeft gevonden.
+
+## Voorgestelde wijziging voor MultiStream
+
+De [serverpatch](contrib/multistream-resolver.patch) is bedoeld voor de beheerder van [MultiStream](https://github.com/designdelulu/multistream) en draait niet op GitHub Pages. De wijziging onderscheidt een expliciet onbekend profiel van een onverwacht antwoord. Bij dat laatste blijft de fout buiten de negatieve cache. Verder ondersteunt de patch numerieke statusvelden als tekst en al gedecodeerde streamgegevens. Een geweigerde aanvraag of onbevestigde LIVE levert geen video op.
+
+De patch is getest op de bronbestanden met Git-objecten `a81b2afe9f8f5189ea757c21470a982171e8a249` en `d479b0b5bddbb19e732c7aa21eca3ff01a144bc2`. De 95 controles in `php tests/tiktok-resolve-unit.test.php` gebruiken nagebootste antwoorden. [MIT-licentie van MultiStream](contrib/MultiStream-LICENSE.txt).
 
 ## Beschikbaarheid en privacy
 

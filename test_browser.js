@@ -182,7 +182,7 @@ test("MultiStream ontvangt alleen de openbare naam uit een TikTok-link",()=>{
   }
 });
 
-function boot({hash="",localStorage,lookup}={}) {
+function boot({hash="",localStorage,lookup,visible=false}={}) {
   const fs=require("node:fs"),vm=require("node:vm");
   const html=fs.readFileSync(require.resolve("./index.html"),"utf8");
   const script=fs.readFileSync(require.resolve("./browser.js"),"utf8");
@@ -197,17 +197,17 @@ function boot({hash="",localStorage,lookup}={}) {
   }
   const dom=Object.fromEntries(Array.from(html.matchAll(/\bid="([^"]+)"/g),v=>[v[1],new Node()]));
   dom.provider.value=html.match(/<option value="([^"]+)" selected>/)[1];
-  const document={hidden:true,addEventListener(){},createElement:()=>new Node(),getElementById:id=>dom[id]};
-  let queries=0,direct=[],state;
-  const LiveSource={...require("./public-live.js"),directory:()=>({match:()=>null}),
+  const document={hidden:!visible,addEventListener(){},createElement:()=>new Node(),getElementById:id=>dom[id]};
+  let queries=0,direct=[],state,listings=0,refresh;
+  const LiveSource={...require("./public-live.js"),directory:()=>({match:()=>null,load:async()=>{listings++;return [];}}),
     recentRooms:()=>({get:async name=>{queries++;if(lookup) return lookup(name);throw Object.assign(new Error("Limit"),{code:"limit"});},prune(){},forget(){}})};
   const window={LiveSource,localStorage,addEventListener(){},createPlayback:({onState})=>{
     state=onState;return {stop(){},open(list){direct=list;}};
   }};
-  vm.runInNewContext(script,{window,document,location:{hostname:"example.org",hash},URL,AbortController,setTimeout,clearTimeout,setInterval(){}});
+  vm.runInNewContext(script,{window,document,location:{hostname:"example.org",hash},URL,AbortController,setTimeout,clearTimeout,setInterval(fn){refresh=fn;}});
   function input(value){dom["stream-url"].value=value;dom["stream-url"].events.input();}
   function submit(value){if(value!==undefined)input(value);dom["stream-form"].requestSubmit();}
-  return {dom,submit,input,state,get queries(){return queries;},get direct(){return direct;}};
+  return {dom,submit,input,state,refresh,get listings(){return listings;},get queries(){return queries;},get direct(){return direct;}};
 }
 
 test("De standaardspeler doet geen Tik.Tools-naamopzoeking en Stop sluit het externe frame",async()=>{
@@ -321,4 +321,53 @@ test("Zonder browseropslag blijft de keuze bruikbaar en stopt een afgeschermde L
   assert.equal(closed.dom.alternatives.hidden,true);
   assert.equal(closed.dom["remember-tools"].hidden,true);
   assert.equal(closed.dom.heading.textContent,"Beperkte toegang");
+});
+
+test("Een MultiStream-link negeert de opgeslagen voorkeur en doet geen enkele Tik.Tools-aanvraag",async()=>{
+  const localStorage=storage();
+  localStorage.setItem("livekamer.tools.v1.demo","1");
+  const app=boot({hash:"#multi/@Demo",localStorage,visible:true}),{dom}=app;
+  assert.equal(dom.provider.value,"multi");
+  assert.equal(dom["stream-url"].value,"@demo");
+  assert.equal(dom.embed.children.length,0);
+  assert.equal(dom["remember-tools"].hidden,true);
+  assert.equal(app.listings,0);
+  app.submit();
+  assert.equal(dom.embed.children[0].src,"https://multistream.cc/tt:demo");
+  assert.equal(dom["try-tools"].hidden,true);
+  dom["try-tools"].onclick();
+  await app.refresh();
+  assert.equal(app.listings,0);
+  assert.equal(app.queries,0);
+  assert.equal(localStorage.values.get("livekamer.tools.v1.demo"),"1");
+  const normal=boot({visible:true});
+  assert.equal(normal.listings,1);
+});
+test("MultiStream opnieuw laden blijft bij de actieve naam en wordt door Stop uitgeschakeld",()=>{
+  const app=boot({hash:"#multi/@demo"}),{dom}=app;
+  app.submit();
+  const original=dom.embed.children[0];
+  assert.equal(dom["retry-multi"].hidden,false);
+  assert.equal(dom["multi-help"].hidden,false);
+  app.input("@someone_else");
+  dom.provider.value="tools";
+  dom["retry-multi"].onclick();
+  const reload=dom.embed.children[0];
+  assert.notEqual(reload,original);
+  assert.equal(reload.src,original.src);
+  assert.equal(dom["try-tools"].hidden,true);
+  assert.equal(app.queries,0);
+  dom.stop.onclick();
+  dom["retry-multi"].onclick();
+  assert.equal(dom.embed.children.length,0);
+  assert.equal(dom["retry-multi"].hidden,true);
+  assert.equal(dom["multi-help"].hidden,true);
+});
+test("Ongeldige MultiStream-links blijven leeg zonder ingebouwde speler",()=>{
+  for(const hash of ["#multi/@demo.","#multi/@a..b","#multi/@demo?x=1","#multi/@demo/live","#multi/@a%2eb","#multi/@https://other.example/"]) {
+    const {dom}=boot({hash});
+    assert.equal(dom["stream-url"].value,"");
+    assert.equal(dom.provider.value,"auto");
+    assert.equal(dom.embed.children.length,0);
+  }
 });

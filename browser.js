@@ -42,9 +42,12 @@
     text("origin",room?.source?"Gegevens van "+room.source:"");
   }
   // A URL fragment can prefill one public handle, never submit it or save it.
-  const link=/^#tools\/@([a-z0-9._]{1,24})$/i.exec(location.hash || "");
-  let suggested=link && !link[1].includes("..") && !link[1].endsWith(".") ? link[1].toLowerCase() : "";
-  if (suggested) input.value="@"+suggested;
+  const link=/^#(multi|tools)\/@([a-z0-9._]{1,24})$/i.exec(location.hash || "");
+  const handle=link && !link[2].includes("..") && !link[2].endsWith(".") ? link[2].toLowerCase() : "";
+  const multiLink=!!handle && link[1].toLowerCase()==="multi";
+  let suggested=multiLink?"":handle;
+  if (handle) input.value="@"+handle;
+  if (multiLink) provider.value="multi";
   const remember=el("remember-tools");
   const preferenceKey=name=>"livekamer.tools.v1."+name.toLowerCase();
   function stored(name) {
@@ -62,14 +65,14 @@
   function updateProvider() {
     const name=inputName(), saved=stored(name);
     const playing=current?.provider==="tools" && current.played && current.name.toLowerCase()===name;
-    remember.hidden=!saved && !playing;
+    remember.hidden=(multiLink && provider.value==="multi") || (!saved && !playing);
     remember.textContent=saved?"Voorkeur wissen":"Onthoud Tik.Tools voor dit profiel";
     remember.title=saved?"Voorkeur voor @"+name+" uit deze browser verwijderen":
       "Tik.Tools voor @"+name+" in deze browser onthouden";
     const tools=playerFor(name)==="tools";
     const tag=provider.value==="auto" && saved ? "Opgeslagen · " : "";
     text("provider-hint",tools ? tag+"Tik.Tools · Gratis opzoeklimiet" :
-      "MultiStream · Gratis");
+      provider.value==="multi" ? "Alleen MultiStream · Geen Tik.Tools-opzoeking" : "MultiStream · Gratis");
   }
   remember.onclick=()=>{
     const name=inputName();
@@ -96,6 +99,9 @@
     el("quality-wrap").hidden=false;
     el("enlarge").hidden=true;
     el("try-tools").hidden=true;
+    el("retry-multi").hidden=true;
+    el("multi-help").hidden=true;
+    el("multi-help").open=false;
     el("open-player").hidden=true;
     el("open-player").removeAttribute("href");
   }
@@ -114,7 +120,9 @@
     el("stage").classList.add("embedded");
     el("quality-wrap").hidden=true;
     el("enlarge").hidden=!embed.requestFullscreen;
-    el("try-tools").hidden=false;
+    el("try-tools").hidden=target.multiOnly;
+    el("retry-multi").hidden=false;
+    el("multi-help").hidden=false;
     el("try-tools").title="Open @"+target.name+" via Tik.Tools. Hiervoor geldt een gratis opzoeklimiet.";
     el("open-player").href=url;
     el("open-player").hidden=false;
@@ -217,8 +225,13 @@
       return;
     }
     target.provider=target.type==="tiktok"?playerFor(target.name):"direct";
+    target.multiOnly=provider.value==="multi";
     if (target.name && current?.provider===target.provider && current.name?.toLowerCase()===target.name.toLowerCase() && !el("stop").disabled) {
-      if (!embed.hidden) screen.scrollIntoView({block:"nearest"});
+      if (!embed.hidden) {
+        current.multiOnly=target.multiOnly;
+        el("try-tools").hidden=target.multiOnly;
+        screen.scrollIntoView({block:"nearest"});
+      }
       if (!video.hidden && video.paused) video.play().catch(()=>status("Druk op afspelen"));
       return;
     }
@@ -280,8 +293,14 @@
   provider.addEventListener("change",updateProvider);
   // The embedded player cannot report success or failure to its parent.
   // Switch only on request, and keep the switch scoped to the displayed name.
-  el("try-tools").onclick=()=>{
+  el("retry-multi").onclick=()=>{
     if (current?.provider!=="multi" || embed.hidden) return;
+    // A user-requested reload always targets the embedded creator. It never
+    // re-submits the form, whose name or preferred provider may have changed.
+    openMulti(current);
+  };
+  el("try-tools").onclick=()=>{
+    if (current?.provider!=="multi" || embed.hidden || current.multiOnly) return;
     input.value="@"+current.name;
     suggested=current.name.toLowerCase();
     provider.value="auto";
@@ -326,7 +345,8 @@
   }
   async function refresh() {
     recent.prune();
-    if (document.hidden || directory.fresh) return;
+    // A MultiStream bookmark must not contact Tik.Tools on load or refresh.
+    if (multiLink || document.hidden || directory.fresh) return;
     el("selection").hidden=true;
     const rows=await directory.load();
     el("channels").replaceChildren(...rows.map(row=>{
